@@ -116,6 +116,9 @@ let selection: Selection | null = null;
 let drag: Drag | null = null;
 let pointer: Point = { x: 0, y: 0 };
 let hoveredWindow: WindowInfo | null = null;
+/** Record mode: window clicked by the user, waiting for an explicit confirmation. */
+let pickedWindow: WindowInfo | null = null;
+let pickedPoint: Point | null = null;
 let busy = false;
 let recordAudio: AudioMode = "none";
 let recordFps = 30;
@@ -396,10 +399,16 @@ function renderHint(): void {
     return;
   }
   if (mode === "record") {
-    hint.textContent =
-      selection === null
-        ? "Arrastra para grabar una región, haz clic en una ventana o pulsa F para el monitor completo · Esc cancela"
-        : "Pulsa Grabar para empezar · F graba el monitor completo · Esc cancela";
+    if (selection !== null) {
+      hint.textContent =
+        "Pulsa Grabar para empezar · F graba el monitor completo · Esc cancela";
+    } else if (pickedWindow !== null) {
+      hint.textContent =
+        "Pulsa Grabar o Enter para grabar esta ventana · Esc cancela";
+    } else {
+      hint.textContent =
+        "Arrastra para grabar una región, elige una ventana o pulsa F para el monitor completo · Esc cancela";
+    }
     return;
   }
   hint.textContent =
@@ -525,7 +534,10 @@ function onPointerMove(event: PointerEvent): void {
   }
 
   if (mode === "window" || (mode === "record" && drag === null)) {
-    hoveredWindow = windowAt(pointer);
+    // Keep the window the user picked highlighted while the confirmation is pending.
+    hoveredWindow = mode === "record" && drag === null && pickedWindow !== null
+      ? pickedWindow
+      : windowAt(pointer);
     draw();
     updateWindowChip();
     return;
@@ -539,6 +551,11 @@ function onPointerDown(event: PointerEvent): void {
     return;
   }
   pointer = { x: event.clientX, y: event.clientY };
+  if (mode === "record") {
+    // A new drag or click replaces the pending window confirmation.
+    pickedWindow = null;
+    pickedPoint = null;
+  }
 
   if (mode === "window") {
     const target = windowAt(pointer);
@@ -580,10 +597,19 @@ function onPointerUp(event: PointerEvent): void {
   if (wasNew && selection !== null && (selection.width < MIN_SELECTION || selection.height < MIN_SELECTION)) {
     selection = null;
   }
-  // In record mode a click without a drag picks the window under the cursor.
-  if (mode === "record" && wasNew && selection === null && windowAt(pointer) !== null) {
-    void confirmRecordWindow();
-    return;
+  // A click without a drag only *picks* the window under the cursor: starting a recording
+  // needs an explicit confirmation (Enter or the Grabar button), never a stray click.
+  if (mode === "record" && wasNew && selection === null) {
+    const target = windowAt(pointer);
+    if (target !== null) {
+      pickedWindow = target;
+      pickedPoint = { x: pointer.x, y: pointer.y };
+      hoveredWindow = target;
+    }
+  }
+  if (mode === "record" && wasNew && selection !== null) {
+    pickedWindow = null;
+    pickedPoint = null;
   }
   draw();
   updateChrome();
@@ -680,15 +706,16 @@ async function confirmRecordRegion(): Promise<void> {
 }
 
 async function confirmRecordWindow(): Promise<void> {
-  if (busy) {
+  if (busy || pickedPoint === null) {
     return;
   }
+  const point = pickedPoint;
   busy = true;
   try {
     await finishRecordWindow(
       monitorIndex,
-      toPhysicalX(pointer.x),
-      toPhysicalY(pointer.y),
+      toPhysicalX(point.x),
+      toPhysicalY(point.y),
       recordAudio,
       recordFps,
     );
@@ -708,6 +735,14 @@ async function confirmRecordFullscreen(): Promise<void> {
   } catch (error) {
     busy = false;
     logError("grabar monitor", error);
+  }
+}
+
+function confirmRecordSelection(): void {
+  if (selection !== null) {
+    void confirmRecordRegion();
+  } else {
+    void confirmRecordWindow();
   }
 }
 
@@ -738,7 +773,7 @@ function onKeyDown(event: KeyboardEvent): void {
         return;
       case "Enter":
         event.preventDefault();
-        void confirmRecordRegion();
+        confirmRecordSelection();
         return;
       case "ArrowLeft":
         event.preventDefault();
@@ -841,7 +876,7 @@ function wire(): void {
     button.addEventListener("click", () => {
       switch (button.dataset["record"]) {
         case "go":
-          void confirmRecordRegion();
+          confirmRecordSelection();
           break;
         case "fullscreen":
           void confirmRecordFullscreen();

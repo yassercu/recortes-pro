@@ -17,6 +17,8 @@ mod shortcuts;
 mod tray;
 mod winutil;
 
+use std::time::Instant;
+
 use tauri::{AppHandle, Manager};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_global_shortcut::ShortcutState;
@@ -39,7 +41,17 @@ pub fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
 }
 
 /// Parses and dispatches a `recortes://` URL, logging every failure.
+///
+/// The de-duplication lives here because the same URL can be announced twice (deep-link
+/// plugin init plus single-instance forwarding); one gesture must only run once.
 pub fn handle_deeplink(app: &AppHandle, raw: &str) {
+    if !app
+        .state::<deeplink::DedupeGuard>()
+        .should_dispatch(raw, Instant::now())
+    {
+        eprintln!("[deeplink] duplicado ignorado: {raw:?}");
+        return;
+    }
     match deeplink::parse_deeplink(raw) {
         Ok(action) => {
             if let Err(err) = actions::dispatch(app, action) {
@@ -50,19 +62,22 @@ pub fn handle_deeplink(app: &AppHandle, raw: &str) {
     }
 }
 
+/// True when `argv` carries a deep link; the plugin already forwarded it to `on_open_url`.
+fn carries_deeplink(argv: &[String]) -> bool {
+    argv.iter()
+        .skip(1)
+        .any(|arg| arg.to_ascii_lowercase().starts_with(deeplink::SCHEME))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         // Single instance must be the first plugin: it owns argv forwarding.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            let mut forwarded = false;
-            for arg in argv.iter().skip(1) {
-                if arg.to_ascii_lowercase().starts_with(deeplink::SCHEME) {
-                    forwarded = true;
-                    handle_deeplink(app, arg);
-                }
-            }
-            if !forwarded {
+            // With the `deep-link` feature the plugin already handed these arguments to
+            // tauri-plugin-deep-link, which emits them through `on_open_url`. Dispatching
+            // them again here is what ran every deep link twice (two PNGs per link).
+            if !carries_deeplink(&argv) {
                 let _ = actions::show_toolbar(app);
             }
         }))
@@ -95,6 +110,7 @@ pub fn run() {
         .manage(handoff::HandoffState::default())
         .manage(record::RecordingState::default())
         .manage(actions::WelcomeState::default())
+        .manage(deeplink::DedupeGuard::default())
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
             settings::save_settings,
@@ -150,7 +166,36 @@ pub fn run() {
                 eprintln!("[shortcuts] {err}");
             }
             tray::create(&handle)?;
-            actions::show_toolbar(&handle)?;
+
+            #[cfg(desktop)]
+            if let Err(err) = app.deep_link().register(deeplink::SCHEME) {
+                eprintln!("[deeplink] no se pudo registrar el esquema: {err}");
+            }
+
+            // Listen before reading the pending URL: a forwarded link from a second instance
+            // arrives as an event, while the link in this process' argv was emitted during
+            // plugin init (before any listener existed) and only survives in `get_current`.
+            let dl_handle = handle.clone();
+            app.deep_link().on_open_url(move |event| {
+                for url in event.urls() {
+                    handle_deeplink(&dl_handle, url.as_str());
+                }
+            });
+            let cold_start = app
+                .deep_link()
+                .get_current()
+                .ok()
+                .flatten()
+                .unwrap_or_default();
+
+            // A deep link that started the app must not flash the toolbar first.
+            if cold_start.is_empty() {
+                actions::show_toolbar(&handle)?;
+            } else {
+                for url in &cold_start {
+                    handle_deeplink(&handle, url.as_str());
+                }
+            }
             // First launch: the wizard explains the hotkey and the browser launcher.
             if !current.first_run_done {
                 if let Err(err) = actions::open_welcome(&handle, Some(1)) {
@@ -161,18 +206,6 @@ pub fn run() {
             if let Some(window) = handle.get_webview_window("main") {
                 winutil::exclude_from_capture(&window);
             }
-
-            #[cfg(desktop)]
-            if let Err(err) = app.deep_link().register(deeplink::SCHEME) {
-                eprintln!("[deeplink] no se pudo registrar el esquema: {err}");
-            }
-
-            let dl_handle = handle.clone();
-            app.deep_link().on_open_url(move |event| {
-                for url in event.urls() {
-                    handle_deeplink(&dl_handle, url.as_str());
-                }
-            });
 
             Ok(())
         })
@@ -188,9 +221,17 @@ pub fn run() {
         .expect("error al iniciar Recortes Pro");
 
     app.run(|handle, event| {
-        // Never leave a half-written MP4 behind when the app is asked to quit.
-        if let tauri::RunEvent::ExitRequested { .. } = event {
-            record::stop_for_exit(handle);
+        // Finalising an MP4 joins the encoder thread: keep the event loop answering while
+        // the recording is closed, then exit (a second exit request finds no recording).
+        if let tauri::RunEvent::ExitRequested { api, .. } = event {
+            if record::is_recording(handle) {
+                api.prevent_exit();
+                let handle = handle.clone();
+                std::thread::spawn(move || {
+                    record::stop_for_exit(&handle);
+                    handle.exit(0);
+                });
+            }
         }
     });
 }

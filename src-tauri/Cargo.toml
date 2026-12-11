@@ -29,6 +29,7 @@ tauri-plugin-store = "2.5"
 thiserror = "2.0"
 chrono = "0.4"
 image = "0.25"
+percent-encoding = "2.3"
 xcap = { version = "0.10", features = ["wgc"] }
 windows = { version = "0.62", features = [
   "Foundation",

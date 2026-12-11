@@ -4,9 +4,18 @@
 //! A missing `mode` falls back to `toolbar`, which is what the OS produces when the
 //! protocol is opened without arguments.
 
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
 use crate::actions::Action;
 
 pub const SCHEME: &str = "recortes";
+
+/// Window during which the same URL is treated as a duplicate of the previous dispatch.
+///
+/// The Windows deep-link plugin emits the same URL once per forwarding path (plugin init and
+/// single-instance), so the shell guards against acting twice on a single user gesture.
+pub const DEDUPE_WINDOW: Duration = Duration::from_millis(1500);
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DeepLinkError {
@@ -42,8 +51,8 @@ pub fn parse_deeplink(input: &str) -> Result<Action, DeepLinkError> {
         return Err(DeepLinkError::UnknownAction(host.to_string()));
     }
 
-    let mode = query_param(query, "mode").unwrap_or("toolbar");
-    Action::from_mode(mode).ok_or_else(|| DeepLinkError::UnknownMode(mode.to_string()))
+    let mode = query_param(query, "mode").unwrap_or_else(|| "toolbar".to_string());
+    Action::from_mode(&mode).ok_or(DeepLinkError::UnknownMode(mode))
 }
 
 fn strip_scheme(raw: &str) -> Option<&str> {
@@ -61,15 +70,41 @@ fn scheme_of(raw: &str) -> String {
     raw.split_once(':').map_or_else(|| raw.to_string(), |(scheme, _)| scheme.to_string())
 }
 
-fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
+fn query_param(query: &str, key: &str) -> Option<String> {
     query.split('&').find_map(|pair| {
         let (name, value) = pair.split_once('=')?;
-        if name.eq_ignore_ascii_case(key) && !value.is_empty() {
-            Some(value)
-        } else {
-            None
+        if !name.eq_ignore_ascii_case(key) || value.is_empty() {
+            return None;
         }
+        // RFC 3986 allows percent-encoding inside a query value, so decode before using it.
+        let decoded = percent_encoding::percent_decode_str(value).decode_utf8().ok()?;
+        (!decoded.is_empty()).then(|| decoded.into_owned())
     })
+}
+
+/// Remembers the last dispatched URL so a duplicated notification is only acted on once.
+#[derive(Debug, Default)]
+pub struct DedupeGuard {
+    last: Mutex<Option<(String, Instant)>>,
+}
+
+impl DedupeGuard {
+    /// Returns `true` when `url` must be dispatched; `false` for a repeat within
+    /// [`DEDUPE_WINDOW`]. `now` is injected so the behaviour is testable.
+    #[must_use]
+    pub fn should_dispatch(&self, url: &str, now: Instant) -> bool {
+        let Ok(mut last) = self.last.lock() else {
+            // A poisoned guard must not swallow user actions.
+            return true;
+        };
+        if let Some((previous, at)) = last.as_ref() {
+            if previous == url && now.saturating_duration_since(*at) < DEDUPE_WINDOW {
+                return false;
+            }
+        }
+        *last = Some((url.to_string(), now));
+        true
+    }
 }
 
 #[cfg(test)]
@@ -186,7 +221,6 @@ mod tests {
 
     /// RFC 3986 allows (and recommends) percent-encoding inside a query value.
     #[test]
-    #[ignore = "BUG: query_param() no decodifica percent-encoding: `mode=reg%69on` devuelve UnknownMode en vez de CaptureRegion; fix: aplicar percent-decoding (p. ej. urlencoding::decode) a `value` en query_param() antes de comparar"]
     fn decodes_percent_encoded_mode() {
         assert_eq!(
             parse_deeplink("recortes://capture?mode=reg%69on"),
@@ -196,5 +230,41 @@ mod tests {
             parse_deeplink("recortes://capture?mode=%77indow"),
             Ok(Action::CaptureWindow)
         );
+        assert_eq!(
+            parse_deeplink("recortes://capture?mode=full%73creen"),
+            Ok(Action::CaptureFullscreen)
+        );
+    }
+
+    #[test]
+    fn percent_encoded_keys_stay_ignored() {
+        // Only the value is decoded, so an encoded key does not become `mode`.
+        assert_eq!(
+            parse_deeplink("recortes://capture?m%6fde=region"),
+            Ok(Action::ShowToolbar)
+        );
+    }
+
+    #[test]
+    fn duplicate_dispatch_within_the_window_is_ignored() {
+        let guard = DedupeGuard::default();
+        let start = Instant::now();
+        let url = "recortes://capture?mode=fullscreen";
+
+        assert!(guard.should_dispatch(url, start));
+        assert!(!guard.should_dispatch(url, start + Duration::from_millis(10)));
+        assert!(!guard.should_dispatch(url, start + Duration::from_millis(1499)));
+        assert!(guard.should_dispatch(url, start + DEDUPE_WINDOW));
+    }
+
+    #[test]
+    fn different_urls_are_dispatched_even_in_the_same_instant() {
+        let guard = DedupeGuard::default();
+        let now = Instant::now();
+
+        assert!(guard.should_dispatch("recortes://capture?mode=region", now));
+        assert!(guard.should_dispatch("recortes://capture?mode=record", now));
+        // The previous URL is no longer "the last one", so it dispatches again.
+        assert!(guard.should_dispatch("recortes://capture?mode=region", now));
     }
 }

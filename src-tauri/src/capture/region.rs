@@ -80,6 +80,28 @@ pub fn close_all(app: &AppHandle) {
     }
 }
 
+/// True while any overlay window still exists (destruction is asynchronous).
+#[must_use]
+pub fn any_open(app: &AppHandle) -> bool {
+    app.webview_windows()
+        .into_iter()
+        .any(|(label, _)| label.starts_with(OVERLAY_PREFIX))
+}
+
+/// Brings an existing overlay forward when the user repeats the capture gesture.
+pub fn focus_any(app: &AppHandle) {
+    let mut overlays: Vec<_> = app
+        .webview_windows()
+        .into_iter()
+        .filter(|(label, _)| label.starts_with(OVERLAY_PREFIX))
+        .collect();
+    overlays.sort_by(|left, right| left.0.cmp(&right.0));
+    if let Some((_, window)) = overlays.into_iter().next() {
+        let _ = window.set_focus();
+        platform::force_foreground(&window);
+    }
+}
+
 #[cfg(windows)]
 mod platform {
     use tauri::WebviewWindow;

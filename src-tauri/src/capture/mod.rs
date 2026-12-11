@@ -10,9 +10,9 @@ pub mod screen;
 pub mod window;
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use image::ImageEncoder;
 use serde::{Deserialize, Serialize};
@@ -87,6 +87,8 @@ pub enum CaptureError {
     EmptySelection,
     #[error("no hay ninguna captura en curso")]
     NoSession,
+    #[error("ya hay una captura en curso")]
+    Busy,
     #[error("estado de captura bloqueado")]
     Poisoned,
     #[error("no se pudo abrir la ventana de selección: {0}")]
@@ -99,10 +101,79 @@ pub enum CaptureError {
     Output(#[from] output::OutputError),
 }
 
+/// Lifecycle of a capture session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Phase {
+    /// Nothing in flight: a new capture may start.
+    #[default]
+    Idle,
+    /// Overlays are open for a still capture or for a recording selection.
+    Selecting,
+    /// A recording is running, started by an explicit confirmation of the selection.
+    Recording,
+    /// Overlays are being destroyed; a new capture must wait until they are gone.
+    Closing,
+}
+
+/// Pure transition table for [`CaptureState`].
+///
+/// Guards every dispatch: a second trigger while the overlay is open must neither tear the
+/// session down nor start anything, and Escape only ever returns to [`Phase::Idle`].
+#[derive(Debug, Default)]
+pub struct SessionMachine {
+    phase: Phase,
+}
+
+impl SessionMachine {
+    #[must_use]
+    pub fn phase(&self) -> Phase {
+        self.phase
+    }
+
+    /// Accepts a new capture request. `false` when a session is already in flight.
+    pub fn begin_selection(&mut self) -> bool {
+        if self.phase != Phase::Idle {
+            return false;
+        }
+        self.phase = Phase::Selecting;
+        true
+    }
+
+    /// Marks the overlays as being torn down; only meaningful during a selection.
+    pub fn begin_closing(&mut self) {
+        if self.phase == Phase::Selecting {
+            self.phase = Phase::Closing;
+        }
+    }
+
+    /// The overlays are gone: a finished still capture is idle again.
+    pub fn settle(&mut self) {
+        if self.phase == Phase::Closing {
+            self.phase = Phase::Idle;
+        }
+    }
+
+    /// Recording starts only from an explicit confirmation of the open selection.
+    pub fn begin_recording(&mut self) -> bool {
+        if self.phase != Phase::Selecting {
+            return false;
+        }
+        self.phase = Phase::Recording;
+        true
+    }
+
+    /// Escape, cancel and every failure path return to idle; nothing starts recording.
+    pub fn cancel(&mut self) {
+        self.phase = Phase::Idle;
+    }
+}
+
 /// In-flight freeze-frame session shared with the overlay commands.
 #[derive(Default)]
 pub struct CaptureState {
     inner: Mutex<Option<Session>>,
+    machine: Mutex<SessionMachine>,
+    toolbar_was_visible: AtomicBool,
     delay_seconds: AtomicU64,
 }
 
@@ -137,6 +208,59 @@ impl CaptureState {
         self.delay_seconds.store(seconds.min(60), Ordering::Relaxed);
     }
 
+    #[must_use]
+    pub fn phase(&self) -> Phase {
+        self.machine
+            .lock()
+            .map_or(Phase::Idle, |machine| machine.phase())
+    }
+
+    fn with_machine(&self, update: impl FnOnce(&mut SessionMachine) -> bool) -> bool {
+        self.machine
+            .lock()
+            .is_ok_and(|mut machine| update(&mut machine))
+    }
+
+    /// Reserves the session for a new capture. `false` when one is already in flight.
+    fn begin_selection(&self) -> bool {
+        self.with_machine(SessionMachine::begin_selection)
+    }
+
+    fn begin_recording(&self) -> bool {
+        self.with_machine(SessionMachine::begin_recording)
+    }
+
+    fn begin_closing(&self) {
+        let _ = self.machine.lock().map(|mut machine| machine.begin_closing());
+    }
+
+    fn settle(&self) {
+        let _ = self.machine.lock().map(|mut machine| machine.settle());
+    }
+
+    fn reset_phase(&self) {
+        let _ = self.machine.lock().map(|mut machine| machine.cancel());
+    }
+
+    /// Remembers whether this capture hid the toolbar so failures can bring it back.
+    fn remember_toolbar(&self, visible: bool) {
+        self.toolbar_was_visible.store(visible, Ordering::Relaxed);
+    }
+
+    fn restore_toolbar(&self, app: &AppHandle) {
+        if self.toolbar_was_visible.swap(false, Ordering::Relaxed) {
+            if let Err(err) = crate::actions::show_toolbar(app) {
+                eprintln!("[capture] no se pudo restaurar la barra: {err}");
+            }
+        }
+    }
+
+    /// Aborts the in-flight session (any phase) and restores the toolbar when we hid it.
+    fn fail(&self, app: &AppHandle) {
+        self.reset_phase();
+        self.restore_toolbar(app);
+    }
+
     fn replace(&self, session: Option<Session>) -> Result<(), CaptureError> {
         let mut guard = self.inner.lock().map_err(|_| CaptureError::Poisoned)?;
         *guard = session;
@@ -155,13 +279,26 @@ impl CaptureState {
 /// The delay is honoured here so every trigger behaves the same: the toolbar shows a
 /// countdown badge (via `capture-countdown`) and the capture runs on a worker thread.
 pub fn request(app: &AppHandle, mode: CaptureMode) -> Result<(), CaptureError> {
-    let delay = app.state::<CaptureState>().delay_seconds();
+    let state = app.state::<CaptureState>();
+    if !state.begin_selection() {
+        // A repeat while the overlay is open must not restart the session (it used to close
+        // the live overlay and then fail to reopen it). Bring the selection forward instead.
+        if state.phase() == Phase::Selecting {
+            region::focus_any(app);
+            return Ok(());
+        }
+        return Err(CaptureError::Busy);
+    }
+
+    let delay = state.delay_seconds();
     if delay > 0 {
         if let Err(err) = crate::actions::show_toolbar(app) {
             eprintln!("[capture] no se pudo mostrar la barra para la cuenta atrás: {err}");
         }
-        app.emit("capture-countdown", delay)
-            .map_err(|err| CaptureError::System(err.to_string()))?;
+        if let Err(err) = app.emit("capture-countdown", delay) {
+            state.fail(app);
+            return Err(CaptureError::System(err.to_string()));
+        }
     }
 
     let handle = app.clone();
@@ -172,15 +309,20 @@ pub fn request(app: &AppHandle, mode: CaptureMode) -> Result<(), CaptureError> {
         if let Err(err) = run(&handle, mode) {
             eprintln!("[capture] {err}");
             let _ = handle.emit("capture-failed", err.to_string());
+            // B4: a failed capture must never leave the toolbar hidden.
+            handle.state::<CaptureState>().fail(&handle);
         }
     });
     Ok(())
 }
 
 fn run(app: &AppHandle, mode: CaptureMode) -> Result<(), CaptureError> {
-    // A second trigger while the overlays are open restarts cleanly.
+    let state = app.state::<CaptureState>();
+    state.remember_toolbar(crate::actions::toolbar_visible(app));
+
+    // A previous session's overlays may still be alive; close them before capturing.
     region::close_all(app);
-    app.state::<CaptureState>().replace(None)?;
+    state.replace(None)?;
 
     if let Err(err) = crate::actions::hide_toolbar(app) {
         eprintln!("[capture] no se pudo ocultar la barra: {err}");
@@ -209,6 +351,8 @@ fn fullscreen(app: &AppHandle) -> Result<(), CaptureError> {
     if record.path.is_none() && !record.copied {
         eprintln!("[capture] la captura de pantalla completa no se guardó ni se copió");
     }
+    // A fullscreen capture has no overlay to close, so it is idle as soon as it is delivered.
+    app.state::<CaptureState>().reset_phase();
     Ok(())
 }
 
@@ -234,8 +378,30 @@ fn begin_selection(app: &AppHandle, mode: CaptureMode) -> Result<(), CaptureErro
 }
 
 fn close_overlays_and_clear(app: &AppHandle) -> Result<(), String> {
+    let state = app.state::<CaptureState>();
+    state.begin_closing();
     region::close_all(app);
-    app.state::<CaptureState>().replace(None).map_err(|err| err.to_string())
+    state.replace(None).map_err(|err| err.to_string())?;
+    wait_for_overlays_closed(app);
+    Ok(())
+}
+
+/// Overlay windows are destroyed asynchronously: reopening one immediately reuses a label
+/// whose webview still exists ("a webview with label `overlay-0` already exists").
+///
+/// The session stays in [`Phase::Closing`] until every overlay is gone (or a timeout fires),
+/// so any trigger arriving meanwhile is ignored instead of being lost.
+fn wait_for_overlays_closed(app: &AppHandle) {
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < deadline && region::any_open(&handle) {
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        if let Some(state) = handle.try_state::<CaptureState>() {
+            state.settle();
+        }
+    });
 }
 
 fn hand_to_output(
@@ -258,6 +424,8 @@ fn hand_to_output(
         Err(err) => {
             eprintln!("[output] {err}");
             let _ = handle.emit("capture-failed", err.to_string());
+            // A crop that could not be written is a failed capture: bring the bar back.
+            handle.state::<CaptureState>().fail(&handle);
         }
     });
 }
@@ -408,10 +576,44 @@ pub fn cancel_region(app: AppHandle) -> Result<(), String> {
 
 /* --- Recording selection (batch 4) -------------------------------------- */
 
+/// Starts the recording after an explicit confirmation from the overlay.
+///
+/// The encoder start (WGC + WASAPI) runs on the blocking pool: doing it on the webview
+/// command thread froze the whole event loop, hotkeys included.
+async fn start_confirmed_recording(
+    app: AppHandle,
+    target: Target,
+    audio: AudioMode,
+    fps: u32,
+) -> Result<(), String> {
+    let state = app.state::<CaptureState>();
+    if !state.begin_recording() {
+        // `Idle`/`Closing` means the selection was already cancelled or confirmed.
+        return Err(CaptureError::Busy.to_string());
+    }
+    if let Err(err) = close_overlays_and_clear(&app) {
+        state.fail(&app);
+        return Err(err);
+    }
+
+    let handle = app.clone();
+    let started = tauri::async_runtime::spawn_blocking(move || {
+        crate::record::start(&handle, target, audio, fps)
+    })
+    .await
+    .map_err(|err| format!("no se pudo iniciar la grabación: {err}"))?;
+
+    if let Err(err) = started {
+        app.state::<CaptureState>().fail(&app);
+        return Err(err);
+    }
+    Ok(())
+}
+
 /// Region chosen in record mode: records that monitor region.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub fn finish_record_region(
+pub async fn finish_record_region(
     app: AppHandle,
     index: u32,
     x: i32,
@@ -452,13 +654,12 @@ pub fn finish_record_region(
         })
         .map_err(|err| err.to_string())?;
 
-    close_overlays_and_clear(&app)?;
-    crate::record::start(&app, target, audio, fps)
+    start_confirmed_recording(app, target, audio, fps).await
 }
 
 /// Window clicked in record mode: records the part of it inside the clicked monitor.
 #[tauri::command]
-pub fn finish_record_window(
+pub async fn finish_record_window(
     app: AppHandle,
     index: u32,
     x: i32,
@@ -500,13 +701,12 @@ pub fn finish_record_window(
         })
         .map_err(|err| err.to_string())?;
 
-    close_overlays_and_clear(&app)?;
-    crate::record::start(&app, target, audio, fps)
+    start_confirmed_recording(app, target, audio, fps).await
 }
 
 /// `F` in the record overlay: records the whole monitor.
 #[tauri::command]
-pub fn finish_record_fullscreen(
+pub async fn finish_record_fullscreen(
     app: AppHandle,
     index: u32,
     audio: AudioMode,
@@ -528,14 +728,20 @@ pub fn finish_record_fullscreen(
         })
         .map_err(|err| err.to_string())?;
 
-    close_overlays_and_clear(&app)?;
-    crate::record::start(&app, target, audio, fps)
+    start_confirmed_recording(app, target, audio, fps).await
 }
 
 /// Esc in the record overlay: no recording, just close.
 #[tauri::command]
 pub fn cancel_record_selection(app: AppHandle) -> Result<(), String> {
     close_overlays_and_clear(&app)
+}
+
+/// Releases the session once a recording stops, cancels or fails.
+pub fn release(app: &AppHandle) {
+    if let Some(state) = app.try_state::<CaptureState>() {
+        state.reset_phase();
+    }
 }
 
 #[tauri::command]
@@ -564,5 +770,68 @@ mod tests {
         let copy: CaptureIntent = serde_json::from_str("\"copy\"").expect("copy");
         assert_eq!(both, CaptureIntent::Both);
         assert_eq!(copy, CaptureIntent::Copy);
+    }
+
+    #[test]
+    fn escape_during_record_selection_never_starts_a_recording() {
+        let mut machine = SessionMachine::default();
+        assert!(machine.begin_selection());
+        assert_eq!(machine.phase(), Phase::Selecting);
+
+        // Escape in the record overlay.
+        machine.cancel();
+
+        assert_eq!(machine.phase(), Phase::Idle);
+        // A queued/stale confirmation arriving after the cancel must not record anything.
+        assert!(!machine.begin_recording());
+        assert_eq!(machine.phase(), Phase::Idle);
+    }
+
+    #[test]
+    fn a_second_trigger_while_selecting_is_rejected() {
+        let mut machine = SessionMachine::default();
+        assert!(machine.begin_selection());
+        assert!(!machine.begin_selection());
+        assert_eq!(machine.phase(), Phase::Selecting);
+    }
+
+    #[test]
+    fn recording_starts_only_from_a_confirmed_selection() {
+        let mut machine = SessionMachine::default();
+        assert!(!machine.begin_recording(), "Idle cannot record");
+
+        assert!(machine.begin_selection());
+        assert!(machine.begin_recording());
+        assert_eq!(machine.phase(), Phase::Recording);
+        assert!(!machine.begin_selection(), "recording blocks new captures");
+
+        machine.cancel();
+        assert_eq!(machine.phase(), Phase::Idle);
+    }
+
+    #[test]
+    fn closing_waits_for_the_overlays_then_returns_to_idle() {
+        let mut machine = SessionMachine::default();
+        assert!(machine.begin_selection());
+
+        machine.begin_closing();
+        assert_eq!(machine.phase(), Phase::Closing);
+        assert!(!machine.begin_selection(), "closing overlays block new captures");
+
+        machine.settle();
+        assert_eq!(machine.phase(), Phase::Idle);
+        assert!(machine.begin_selection());
+    }
+
+    #[test]
+    fn closing_never_downgrades_a_running_recording() {
+        let mut machine = SessionMachine::default();
+        assert!(machine.begin_selection());
+        assert!(machine.begin_recording());
+
+        machine.begin_closing();
+        machine.settle();
+
+        assert_eq!(machine.phase(), Phase::Recording);
     }
 }

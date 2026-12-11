@@ -108,6 +108,19 @@ impl Settings {
         ] {
             *hotkey = hotkey.trim().to_string();
         }
+        // A blank hotkey would register nothing and silently disable its action.
+        let hotkey_defaults = [
+            (defaults.hotkey_show_toolbar, &mut self.hotkey_show_toolbar),
+            (defaults.hotkey_capture_region, &mut self.hotkey_capture_region),
+            (defaults.hotkey_capture_window, &mut self.hotkey_capture_window),
+            (defaults.hotkey_capture_fullscreen, &mut self.hotkey_capture_fullscreen),
+            (defaults.hotkey_toggle_recording, &mut self.hotkey_toggle_recording),
+        ];
+        for (fallback, hotkey) in hotkey_defaults {
+            if hotkey.is_empty() {
+                *hotkey = fallback;
+            }
+        }
         self
     }
 }
@@ -252,7 +265,6 @@ mod tests {
     /// An empty hotkey after trimming leaves the action without any shortcut:
     /// `register_all()` only logs the failure, so the user cannot trigger it.
     #[test]
-    #[ignore = "BUG: Settings::sanitized() repara accent/template/folder pero deja hotkeys vacíos o en blanco (hotkey_show_toolbar: \"\"), y el atajo se registra en vacío; fix: en sanitized(), para cada hotkey, si trim() queda vacío devolver el valor por defecto de Settings::default()"]
     fn blank_hotkeys_fall_back_to_defaults() {
         let settings = Settings {
             hotkey_show_toolbar: "".into(),

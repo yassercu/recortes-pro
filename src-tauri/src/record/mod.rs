@@ -237,13 +237,24 @@ fn region_of(target: Target) -> Rect {
 ///
 /// Pause/resume belongs to the control bar; the toolbar, tray and hotkey always toggle
 /// start/stop so the same key never leaves the app in a paused-but-recording state.
+///
+/// The work runs on a worker thread: stopping joins the encoder and starting touches
+/// WGC/WASAPI, and both used to freeze the event loop (hotkeys included) when they ran
+/// on the shortcut/dispatch thread.
 pub fn toggle(app: &AppHandle) -> Result<(), String> {
-    if is_recording(app) {
-        stop(app, false)
-    } else {
-        crate::capture::request(app, crate::capture::CaptureMode::Record)
-            .map_err(|err| err.to_string())
-    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let result = if is_recording(&handle) {
+            stop(&handle, false)
+        } else {
+            crate::capture::request(&handle, crate::capture::CaptureMode::Record)
+                .map_err(|err| err.to_string())
+        };
+        if let Err(err) = result {
+            eprintln!("[record] {err}");
+        }
+    });
+    Ok(())
 }
 
 pub fn pause(app: &AppHandle) -> Result<(), String> {
@@ -282,6 +293,8 @@ pub fn stop(app: &AppHandle, delete_file: bool) -> Result<(), String> {
         let mut guard = lock(app)?;
         guard.take().ok_or_else(|| "no hay ninguna grabación en curso".to_string())?
     };
+    // The capture session is free again even if finalising the file fails below.
+    crate::capture::release(app);
 
     bar::close(app);
     let Active { path, session, audio, .. } = active;
@@ -447,13 +460,18 @@ pub fn resume_recording(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn stop_recording(app: AppHandle) -> Result<(), String> {
-    stop(&app, false)
+pub async fn stop_recording(app: AppHandle) -> Result<(), String> {
+    // `finish()` joins the encoder thread; never block the webview command thread on it.
+    tauri::async_runtime::spawn_blocking(move || stop(&app, false))
+        .await
+        .map_err(|err| format!("no se pudo detener la grabación: {err}"))?
 }
 
 #[tauri::command]
-pub fn cancel_recording(app: AppHandle) -> Result<(), String> {
-    stop(&app, true)
+pub async fn cancel_recording(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || stop(&app, true))
+        .await
+        .map_err(|err| format!("no se pudo cancelar la grabación: {err}"))?
 }
 
 /// Opens a finished recording with the default player.

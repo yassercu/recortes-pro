@@ -89,6 +89,14 @@ pub fn hide_toolbar(app: &AppHandle) -> Result<(), String> {
     main_window(app)?.hide().map_err(|err| err.to_string())
 }
 
+/// Whether the toolbar is currently on screen (used to restore it after a failed capture).
+#[must_use]
+pub fn toolbar_visible(app: &AppHandle) -> bool {
+    main_window(app)
+        .and_then(|window| window.is_visible().map_err(|err| err.to_string()))
+        .unwrap_or(false)
+}
+
 /// Tray left-click behaviour: hide when focused and visible, otherwise show.
 pub fn toggle_toolbar(app: &AppHandle) -> Result<(), String> {
     let window = main_window(app)?;
