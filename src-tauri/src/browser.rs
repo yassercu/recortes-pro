@@ -233,9 +233,12 @@ pub fn detect_browsers() -> Vec<BrowserInfo> {
 }
 
 /// `AutoLaunchProtocolsFromOrigins` payload documented by the Chromium project.
+///
+/// Lists both the current and the legacy scheme so the browser never prompts, whether the
+/// user launches from the updated extension or from one still emitting `recortes://`.
 fn policy_json(extension_id: &str) -> String {
     format!(
-        r#"[{{"protocol":"recortes","allowed_origins":["chrome-extension://{extension_id}"]}}]"#
+        r#"[{{"protocol":"guino","allowed_origins":["chrome-extension://{extension_id}"]}},{{"protocol":"recortes","allowed_origins":["chrome-extension://{extension_id}"]}}]"#
     )
 }
 
@@ -343,7 +346,7 @@ pub fn apply_protocol_policy(browser_id: &str, enabled: bool) -> Result<(), Stri
         .ok_or_else(|| format!("navegador desconocido: {browser_id}"))?;
     let policy_path = def.policy_path.ok_or_else(|| {
         format!(
-            "{} no admite políticas de empresa: acepta el aviso «Abrir Recortes Pro» una vez",
+            "{} no admite políticas de empresa: acepta el aviso «Abrir guiño» una vez",
             def.name
         )
     })?;
@@ -427,7 +430,8 @@ mod tests {
     fn policy_payload_matches_the_documented_shape() {
         let raw = policy_json(EXTENSION_ID);
         let parsed: serde_json::Value = serde_json::from_str(&raw).expect("json válido");
-        assert_eq!(parsed[0]["protocol"], "recortes");
+        assert_eq!(parsed[0]["protocol"], "guino");
+        assert_eq!(parsed[1]["protocol"], "recortes");
         assert_eq!(
             parsed[0]["allowed_origins"][0],
             format!("chrome-extension://{EXTENSION_ID}")

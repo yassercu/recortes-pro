@@ -400,7 +400,7 @@ fn show_video_thumbnail(app: &AppHandle, path: &Path) -> Result<(), String> {
         Some(window) => window,
         None => {
             let window = WebviewWindowBuilder::new(app, "thumb", WebviewUrl::App("thumb.html".into()))
-                .title("Recortes Pro — miniatura")
+                .title("guiño — miniatura")
                 .inner_size(f64::from(THUMB_WIDTH), f64::from(THUMB_HEIGHT))
                 .decorations(false)
                 .transparent(true)

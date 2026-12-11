@@ -25,7 +25,7 @@ pub fn open(app: &AppHandle, monitors: &[MonitorInfo]) -> Result<(), CaptureErro
         }
 
         let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("overlay.html".into()))
-            .title("Selección — Recortes Pro")
+            .title("Selección — guiño")
             .decorations(false)
             .transparent(true)
             .always_on_top(true)

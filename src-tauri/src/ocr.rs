@@ -144,7 +144,7 @@ pub fn deliver(app: &AppHandle, image: &RgbaImage) -> Result<OcrSummary, String>
     if summary.characters == 0 {
         app.notification()
             .builder()
-            .title("Recortes Pro")
+            .title("guiño")
             .body("No se ha encontrado texto en la imagen")
             .show()
             .map_err(|err| err.to_string())?;

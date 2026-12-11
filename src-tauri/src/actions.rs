@@ -116,7 +116,7 @@ fn open_settings(app: &AppHandle) -> Result<(), String> {
     }
 
     WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
-        .title("Ajustes — Recortes Pro")
+        .title("Ajustes — guiño")
         .inner_size(480.0, 620.0)
         .min_inner_size(440.0, 540.0)
         .resizable(true)
@@ -151,7 +151,7 @@ pub fn open_welcome(app: &AppHandle, step: Option<u8>) -> Result<(), String> {
     }
 
     WebviewWindowBuilder::new(app, "welcome", WebviewUrl::App("welcome.html".into()))
-        .title("Bienvenido — Recortes Pro")
+        .title("Bienvenido — guiño")
         .inner_size(640.0, 520.0)
         .min_inner_size(600.0, 480.0)
         .decorations(false)

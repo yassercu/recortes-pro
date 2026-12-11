@@ -1,8 +1,8 @@
 {
   "name": "recortes-pro",
   "private": true,
-  "version": "0.1.0",
-  "description": "Recortes Pro — capturas y grabación de pantalla para Windows",
+  "version": "0.1.1",
+  "description": "guiño — capturas y grabación de pantalla para Windows",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

@@ -256,7 +256,7 @@ pub fn open_pin(app: AppHandle, id: u64) -> Result<(), String> {
     }
 
     WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(format!("pin.html?id={id}").into()))
-        .title("Imagen fijada — Recortes Pro")
+        .title("Imagen fijada — guiño")
         .inner_size(width, height)
         .decorations(false)
         .transparent(true)
@@ -457,7 +457,7 @@ mod tests {
 
     #[test]
     fn hex_paths_round_trip_unicode() {
-        let original = "C:\\Users\\yconf\\Pictures\\Recortes Pro\\córte.png";
+        let original = "C:\\Users\\yconf\\Pictures\\guiño\\córte.png";
         let encoded: String = original.bytes().map(|byte| format!("{byte:02x}")).collect();
         assert_eq!(decode_hex_path(&encoded).as_deref(), Some(original));
         assert_eq!(decode_hex_path("zz"), None);

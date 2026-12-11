@@ -1,9 +1,10 @@
-# Recortes Pro — Spec (source of truth for all batches)
+# guiño — Spec (source of truth for all batches)
 
 Windows-only screenshot + screen recorder. Tauri 2 (Rust backend) + Vite + vanilla TypeScript (strict, no `any`) frontend.
 UI language: Spanish. Code/comments: English.
 
 ## Brand
+- Product name: `guiño` (lowercase, with `ñ`) everywhere it is user-facing. The binary is `guino.exe` and the URL scheme is `guino://` because `ñ` is not valid in executable names or URL schemes.
 - Colors: dark `#14201B`, accent lime `#C9F458`, white `#FFFFFF`. Glass dark surfaces (rgba(20,32,27,.85) + backdrop blur), radius 14px, subtle shadows.
 - Assets (copy into repo `assets/brand/`): `C:\Users\yconf\Pictures\previos\files\{icono.ico,icono.svg,logo.svg,logo-fondo-oscuro.svg,icono-1024.png}`.
 - App icons: `npx tauri icon assets/brand/icono-1024.png`.
@@ -17,7 +18,7 @@ recortes-pro/
     settings.rs             Settings struct (serde) + load/save via tauri-plugin-store
     shortcuts.rs            register/unregister global hotkeys from Settings
     tray.rs                 tray icon + menu
-    deeplink.rs             parse recortes://capture?mode=region|window|fullscreen|record
+    deeplink.rs             parse guino://capture?mode=region|window|fullscreen|record (legacy recortes:// also accepted)
     capture/{mod,screen,window,region}.rs   xcap still captures
     output.rs               clipboard + autosave (filename template) + history
     ocr.rs                  Windows.Media.Ocr
@@ -37,7 +38,7 @@ recortes-pro/
 ## Features (v1)
 1. Floating toolbar (frameless, transparent, always-on-top, skipTaskbar, draggable, ~ 460x64): buttons Región, Ventana, Pantalla completa, Grabar (toggle audio: none / sistema / micrófono / ambos), Retardo (0/3/5/10 s), Ajustes, Cerrar(hide). Esc hides.
 2. Captures: region (freeze-frame overlay per monitor, magnifier 8x with pixel grid, W×H + coordinates, color hex under cursor, Esc cancels, Enter/doubleclick confirms), window (list windows with thumbnails or hover-highlight pick), fullscreen (monitor under cursor or all).
-3. After capture: copy to clipboard (default on) + autosave PNG to folder (default `%USERPROFILE%\Pictures\Recortes Pro`, template `Recorte_{yyyy}-{MM}-{dd}_{HH}{mm}{ss}`), floating thumbnail toast (bottom-right, 5 s) with actions: Editar, Fijar, Copiar, OCR, Abrir carpeta.
+3. After capture: copy to clipboard (default on) + autosave PNG to folder (default `%USERPROFILE%\Pictures\guiño`, template `Captura_{yyyy}-{MM}-{dd}_{HH}{mm}{ss}`), floating thumbnail toast (bottom-right, 5 s) with actions: Editar, Fijar, Copiar, OCR, Abrir carpeta.
 4. Editor: arrow, rectangle, ellipse, line, pen, highlighter, text, numbered step, pixelate/blur, crop, undo/redo, color + stroke width, copy/save.
 5. Pin: frameless always-on-top image window, drag, wheel zoom, opacity, close with Esc/double-click.
 6. OCR: Windows.Media.Ocr → text copied to clipboard + notification; error message if no OCR language pack.
@@ -45,7 +46,7 @@ recortes-pro/
 8. Global hotkeys (configurable, defaults): `Ctrl+Alt+S` show toolbar, `Ctrl+Alt+R` region, `Ctrl+Alt+W` window, `Ctrl+Alt+F` fullscreen, `Ctrl+Alt+V` start/stop recording. Avoid PrintScreen and Win+Shift+S.
 9. Settings: hotkeys (capture key combo UI), save folder, filename template, format PNG/JPG, copy-to-clipboard, show thumbnail, sound, autostart, default audio mode, fps, theme accent; persisted with tauri-plugin-store (`settings.json`).
 10. Tray icon (menu: capture modes, record, settings, quit). Single instance. Autostart optional.
-11. Deep link `recortes://capture?mode=region|window|fullscreen|record|toolbar` via tauri-plugin-deep-link + single-instance (features=["deep-link"]); validate scheme.
+11. Deep link `guino://capture?mode=region|window|fullscreen|record|toolbar` via tauri-plugin-deep-link + single-instance (features=["deep-link"]); validate scheme. Legacy `recortes://` stays registered and accepted for v0.1.0 shortcuts.
 12. First run (`settings.firstRunDone=false`): welcome wizard detects Chrome/Edge/Brave/Opera/Vivaldi; offers to install the launcher extension: copy `extension/` to `%LOCALAPPDATA%\RecortesPro\extension`, open the browser at `chrome://extensions` (edge://extensions, brave://extensions) and show step-by-step guide (Modo desarrollador → Cargar descomprimida, path copied to clipboard); optional checkbox writes `AutoLaunchProtocolsFromOrigins` HKCU policy per browser to avoid the "open app?" prompt.
 
 ## Key crates (verify with `cargo add`)

@@ -44,7 +44,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     )?;
 
     let mut builder = TrayIconBuilder::with_id("recortes-tray")
-        .tooltip("Recortes Pro")
+        .tooltip("guiño")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {

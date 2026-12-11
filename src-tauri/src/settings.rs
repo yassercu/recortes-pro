@@ -55,7 +55,7 @@ pub struct Settings {
 
 fn default_save_folder() -> String {
     let home = env::var_os("USERPROFILE").map_or_else(|| PathBuf::from("."), PathBuf::from);
-    home.join("Pictures").join("Recortes Pro").to_string_lossy().into_owned()
+    home.join("Pictures").join("guiño").to_string_lossy().into_owned()
 }
 
 impl Default for Settings {
@@ -67,7 +67,7 @@ impl Default for Settings {
             hotkey_capture_fullscreen: "Ctrl+Alt+F".into(),
             hotkey_toggle_recording: "Ctrl+Alt+V".into(),
             save_folder: default_save_folder(),
-            filename_template: "Recorte_{yyyy}-{MM}-{dd}_{HH}{mm}{ss}".into(),
+            filename_template: "Captura_{yyyy}-{MM}-{dd}_{HH}{mm}{ss}".into(),
             image_format: ImageFormat::Png,
             copy_to_clipboard: true,
             show_thumbnail: true,
@@ -190,7 +190,8 @@ mod tests {
         assert_eq!(settings.image_format, ImageFormat::Png);
         assert!(settings.copy_to_clipboard);
         assert!(!settings.first_run_done);
-        assert!(settings.save_folder.ends_with("Pictures\\Recortes Pro"));
+        assert!(settings.save_folder.ends_with("Pictures\\guiño"));
+        assert_eq!(settings.filename_template, "Captura_{yyyy}-{MM}-{dd}_{HH}{mm}{ss}");
     }
 
     #[test]
@@ -220,7 +221,7 @@ mod tests {
         .sanitized();
         assert_eq!(settings.fps, 120);
         assert_eq!(settings.accent_color, DEFAULT_ACCENT);
-        assert!(settings.save_folder.ends_with("Recortes Pro"));
+        assert!(settings.save_folder.ends_with("guiño"));
     }
 
     #[test]

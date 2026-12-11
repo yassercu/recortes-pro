@@ -1,7 +1,7 @@
 [package]
 name = "recortes-pro"
-version = "0.1.0"
-description = "Recortes Pro — capturas y grabación de pantalla"
+version = "0.1.1"
+description = "guiño — capturas y grabación de pantalla"
 authors = ["ISLA360"]
 edition = "2021"
 rust-version = "1.90"

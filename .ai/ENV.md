@@ -38,7 +38,7 @@ npm run build
 | Host | — (app de escritorio, sin backend) |
 | Ruta | instalador NSIS por usuario (`currentUser`) |
 | Servicio / contenedor | — |
-| URL | esquema `recortes://` |
+| URL | esquema `guino://` (alias heredado `recortes://`) |
 | Healthcheck | — |
 | Deploy | publicar el `.exe` del instalador + firma de código |
 | Logs | consola oculta en release; errores vía `eprintln!` |

@@ -1,15 +1,21 @@
-//! Pure `recortes://` deep-link parser.
+//! Pure `guino://` deep-link parser.
 //!
-//! Supported shape: `recortes://capture?mode=region|window|fullscreen|record|toolbar|settings`.
+//! Supported shape: `guino://capture?mode=region|window|fullscreen|record|toolbar|settings`.
 //! A missing `mode` falls back to `toolbar`, which is what the OS produces when the
 //! protocol is opened without arguments.
+//!
+//! The legacy `recortes://` scheme from v0.1.0 is still accepted so browser shortcuts
+//! created by the published extension keep working.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::actions::Action;
 
-pub const SCHEME: &str = "recortes";
+/// Primary scheme. `ñ` is not legal in a URL scheme, so the product name is transliterated.
+pub const SCHEME: &str = "guino";
+/// Scheme used by v0.1.0, kept as an alias for already-published shortcuts.
+pub const LEGACY_SCHEME: &str = "recortes";
 
 /// Window during which the same URL is treated as a duplicate of the previous dispatch.
 ///
@@ -55,15 +61,25 @@ pub fn parse_deeplink(input: &str) -> Result<Action, DeepLinkError> {
     Action::from_mode(&mode).ok_or(DeepLinkError::UnknownMode(mode))
 }
 
+/// True when `raw` starts with [`SCHEME`] or [`LEGACY_SCHEME`].
+#[must_use]
+pub fn has_scheme(raw: &str) -> bool {
+    strip_scheme(raw).is_some()
+}
+
 fn strip_scheme(raw: &str) -> Option<&str> {
     let lower = raw.to_ascii_lowercase();
-    if lower.starts_with("recortes://") {
-        Some(&raw["recortes://".len()..])
-    } else if lower.starts_with("recortes:") {
-        Some(&raw["recortes:".len()..])
-    } else {
-        None
+    for scheme in [SCHEME, LEGACY_SCHEME] {
+        let with_slashes = format!("{scheme}://");
+        if lower.starts_with(&with_slashes) {
+            return Some(&raw[with_slashes.len()..]);
+        }
+        let bare = format!("{scheme}:");
+        if lower.starts_with(&bare) {
+            return Some(&raw[bare.len()..]);
+        }
     }
+    None
 }
 
 fn scheme_of(raw: &str) -> String {
@@ -114,12 +130,12 @@ mod tests {
     #[test]
     fn parses_every_mode() {
         let cases = [
-            ("recortes://capture?mode=region", Action::CaptureRegion),
-            ("recortes://capture?mode=window", Action::CaptureWindow),
-            ("recortes://capture?mode=fullscreen", Action::CaptureFullscreen),
-            ("recortes://capture?mode=record", Action::ToggleRecording),
-            ("recortes://capture?mode=toolbar", Action::ShowToolbar),
-            ("recortes://capture?mode=settings", Action::OpenSettings),
+            ("guino://capture?mode=region", Action::CaptureRegion),
+            ("guino://capture?mode=window", Action::CaptureWindow),
+            ("guino://capture?mode=fullscreen", Action::CaptureFullscreen),
+            ("guino://capture?mode=record", Action::ToggleRecording),
+            ("guino://capture?mode=toolbar", Action::ShowToolbar),
+            ("guino://capture?mode=settings", Action::OpenSettings),
         ];
         for (url, expected) in cases {
             assert_eq!(parse_deeplink(url), Ok(expected), "url: {url}");
@@ -127,27 +143,52 @@ mod tests {
     }
 
     #[test]
+    fn accepts_legacy_recortes_scheme() {
+        let cases = [
+            ("recortes://capture?mode=region", Action::CaptureRegion),
+            ("recortes://capture?mode=window", Action::CaptureWindow),
+            ("recortes://capture?mode=fullscreen", Action::CaptureFullscreen),
+            ("recortes://capture?mode=record", Action::ToggleRecording),
+            ("recortes://capture", Action::ShowToolbar),
+            ("recortes:capture?mode=settings", Action::OpenSettings),
+            ("RECORTES://Capture?MODE=REGION", Action::CaptureRegion),
+        ];
+        for (url, expected) in cases {
+            assert_eq!(parse_deeplink(url), Ok(expected), "url: {url}");
+        }
+    }
+
+    #[test]
+    fn has_scheme_matches_both_schemes() {
+        assert!(has_scheme("guino://capture?mode=region"));
+        assert!(has_scheme("GUINO:capture"));
+        assert!(has_scheme("recortes://capture?mode=region"));
+        assert!(!has_scheme("https://example.com"));
+        assert!(!has_scheme(""));
+    }
+
+    #[test]
     fn accepts_extra_params_and_trailing_slash() {
         assert_eq!(
-            parse_deeplink("recortes://capture/?foo=1&mode=window&bar=2"),
+            parse_deeplink("guino://capture/?foo=1&mode=window&bar=2"),
             Ok(Action::CaptureWindow)
         );
     }
 
     #[test]
     fn mode_is_case_insensitive() {
-        assert_eq!(parse_deeplink("recortes://capture?mode=REGION"), Ok(Action::CaptureRegion));
+        assert_eq!(parse_deeplink("guino://capture?mode=REGION"), Ok(Action::CaptureRegion));
     }
 
     #[test]
     fn missing_mode_defaults_to_toolbar() {
-        assert_eq!(parse_deeplink("recortes://capture"), Ok(Action::ShowToolbar));
-        assert_eq!(parse_deeplink("recortes://"), Ok(Action::ShowToolbar));
+        assert_eq!(parse_deeplink("guino://capture"), Ok(Action::ShowToolbar));
+        assert_eq!(parse_deeplink("guino://"), Ok(Action::ShowToolbar));
     }
 
     #[test]
     fn tolerates_omitted_slashes() {
-        assert_eq!(parse_deeplink("recortes:capture?mode=fullscreen"), Ok(Action::CaptureFullscreen));
+        assert_eq!(parse_deeplink("guino:capture?mode=fullscreen"), Ok(Action::CaptureFullscreen));
     }
 
     #[test]
@@ -161,7 +202,7 @@ mod tests {
     #[test]
     fn rejects_unknown_action() {
         assert_eq!(
-            parse_deeplink("recortes://editor?mode=region"),
+            parse_deeplink("guino://editor?mode=region"),
             Err(DeepLinkError::UnknownAction("editor".into()))
         );
     }
@@ -169,14 +210,14 @@ mod tests {
     #[test]
     fn rejects_unknown_mode() {
         assert_eq!(
-            parse_deeplink("recortes://capture?mode=gif"),
+            parse_deeplink("guino://capture?mode=gif"),
             Err(DeepLinkError::UnknownMode("gif".into()))
         );
     }
 
     #[test]
     fn ignores_fragment() {
-        assert_eq!(parse_deeplink("recortes://capture?mode=region#top"), Ok(Action::CaptureRegion));
+        assert_eq!(parse_deeplink("guino://capture?mode=region#top"), Ok(Action::CaptureRegion));
     }
 
     #[test]
@@ -187,26 +228,26 @@ mod tests {
     #[test]
     fn accepts_uppercase_scheme_host_and_mode() {
         assert_eq!(
-            parse_deeplink("RECORTES://Capture?mode=REGION"),
+            parse_deeplink("GUINO://Capture?mode=REGION"),
             Ok(Action::CaptureRegion)
         );
         assert_eq!(
-            parse_deeplink("Recortes:Capture?MODE=Settings"),
+            parse_deeplink("Guino:Capture?MODE=Settings"),
             Ok(Action::OpenSettings)
         );
     }
 
     #[test]
     fn empty_or_bare_mode_falls_back_to_toolbar() {
-        assert_eq!(parse_deeplink("recortes://capture?mode="), Ok(Action::ShowToolbar));
-        assert_eq!(parse_deeplink("recortes://capture?foo=1&mode"), Ok(Action::ShowToolbar));
-        assert_eq!(parse_deeplink("recortes://capture?mode=&mode="), Ok(Action::ShowToolbar));
+        assert_eq!(parse_deeplink("guino://capture?mode="), Ok(Action::ShowToolbar));
+        assert_eq!(parse_deeplink("guino://capture?foo=1&mode"), Ok(Action::ShowToolbar));
+        assert_eq!(parse_deeplink("guino://capture?mode=&mode="), Ok(Action::ShowToolbar));
     }
 
     #[test]
     fn first_mode_param_wins_and_later_ones_are_ignored() {
         assert_eq!(
-            parse_deeplink("recortes://capture?mode=region&mode=record"),
+            parse_deeplink("guino://capture?mode=region&mode=record"),
             Ok(Action::CaptureRegion)
         );
     }
@@ -214,7 +255,7 @@ mod tests {
     #[test]
     fn mode_is_trimmed_before_lookup() {
         assert_eq!(
-            parse_deeplink("recortes://capture?mode= region "),
+            parse_deeplink("guino://capture?mode= region "),
             Ok(Action::CaptureRegion)
         );
     }
@@ -223,15 +264,15 @@ mod tests {
     #[test]
     fn decodes_percent_encoded_mode() {
         assert_eq!(
-            parse_deeplink("recortes://capture?mode=reg%69on"),
+            parse_deeplink("guino://capture?mode=reg%69on"),
             Ok(Action::CaptureRegion)
         );
         assert_eq!(
-            parse_deeplink("recortes://capture?mode=%77indow"),
+            parse_deeplink("guino://capture?mode=%77indow"),
             Ok(Action::CaptureWindow)
         );
         assert_eq!(
-            parse_deeplink("recortes://capture?mode=full%73creen"),
+            parse_deeplink("guino://capture?mode=full%73creen"),
             Ok(Action::CaptureFullscreen)
         );
     }
@@ -240,7 +281,7 @@ mod tests {
     fn percent_encoded_keys_stay_ignored() {
         // Only the value is decoded, so an encoded key does not become `mode`.
         assert_eq!(
-            parse_deeplink("recortes://capture?m%6fde=region"),
+            parse_deeplink("guino://capture?m%6fde=region"),
             Ok(Action::ShowToolbar)
         );
     }
@@ -249,7 +290,7 @@ mod tests {
     fn duplicate_dispatch_within_the_window_is_ignored() {
         let guard = DedupeGuard::default();
         let start = Instant::now();
-        let url = "recortes://capture?mode=fullscreen";
+        let url = "guino://capture?mode=fullscreen";
 
         assert!(guard.should_dispatch(url, start));
         assert!(!guard.should_dispatch(url, start + Duration::from_millis(10)));
@@ -262,9 +303,9 @@ mod tests {
         let guard = DedupeGuard::default();
         let now = Instant::now();
 
-        assert!(guard.should_dispatch("recortes://capture?mode=region", now));
-        assert!(guard.should_dispatch("recortes://capture?mode=record", now));
+        assert!(guard.should_dispatch("guino://capture?mode=region", now));
+        assert!(guard.should_dispatch("guino://capture?mode=record", now));
         // The previous URL is no longer "the last one", so it dispatches again.
-        assert!(guard.should_dispatch("recortes://capture?mode=region", now));
+        assert!(guard.should_dispatch("guino://capture?mode=region", now));
     }
 }

@@ -1,8 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Recortes Pro",
-  "version": "0.1.0",
-  "identifier": "com.isla360.recortespro",
+  "productName": "guiño",
+  "mainBinaryName": "guino",
+  "version": "0.1.1",
+  "identifier": "com.isla360.guino",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -14,7 +15,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Recortes Pro",
+        "title": "guiño",
         "url": "toolbar.html",
         "width": 468,
         "height": 60,
@@ -41,7 +42,7 @@
     "copyright": "© 2026 ISLA360",
     "category": "utility",
     "shortDescription": "Capturas de pantalla, anotación y grabación de vídeo con atajos globales",
-    "longDescription": "Recortes Pro captura regiones, ventanas y pantallas completas, las anota, las fija sobre el escritorio, extrae texto con OCR y graba vídeo MP4 con audio del sistema o micrófono. Incluye un lanzador para navegadores Chromium mediante el esquema recortes://.",
+    "longDescription": "guiño captura regiones, ventanas y pantallas completas, las anota, las fija sobre el escritorio, extrae texto con OCR y graba vídeo MP4 con audio del sistema o micrófono. Incluye un lanzador para navegadores Chromium mediante el esquema guino://.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -67,7 +68,7 @@
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["recortes"]
+        "schemes": ["guino", "recortes"]
       }
     }
   }

@@ -1,8 +1,8 @@
 /**
- * Recortes Pro — service worker.
+ * guiño — service worker.
  *
  * Turns extension commands into deep links of the desktop app:
- *   recortes://capture?mode=<region|window|fullscreen|record>
+ *   guino://capture?mode=<region|window|fullscreen|record>
  *
  * Why chrome.tabs.create + delayed remove instead of chrome.tabs.update on a
  * pre-created inactive tab: updating an inactive tab to an external protocol
@@ -11,7 +11,7 @@
  * and can then be closed once the protocol handler has taken over.
  */
 
-const PROTOCOL_PREFIX = "recortes://capture?mode=";
+const PROTOCOL_PREFIX = "guino://capture?mode=";
 const VALID_MODES = new Set(["region", "window", "fullscreen", "record"]);
 const TAB_CLEANUP_DELAY_MS = 1500;
 

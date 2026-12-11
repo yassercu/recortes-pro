@@ -1,4 +1,4 @@
-# Recortes Pro
+# guiño
 
 Aplicación de escritorio para Windows que captura pantalla, anota, fija imágenes y graba vídeo
 con audio del sistema o micrófono, todo desde una barra flotante y atajos globales.
@@ -6,7 +6,7 @@ con audio del sistema o micrófono, todo desde una barra flotante y atajos globa
 Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetría.
 
 <p align="center">
-  <img src="docs/preview/hero.png" alt="Barra flotante de Recortes Pro sobre el escritorio" width="100%">
+  <img src="docs/preview/hero.png" alt="Barra flotante de guiño sobre el escritorio" width="100%">
 </p>
 
 ## Vista previa
@@ -31,7 +31,7 @@ Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetr�
 
 - **Capturas**: región (overlay con lupa 8×, rejilla de píxeles y color bajo el cursor),
   ventana y pantalla completa (monitor bajo el cursor o todos unidos).
-- **Salida**: copia al portapapeles y autoguardado PNG/JPG en `%USERPROFILE%\Pictures\Recortes Pro`
+- **Salida**: copia al portapapeles y autoguardado PNG/JPG en `%USERPROFILE%\Pictures\guiño`
   con plantilla de nombre configurable, más miniatura flotante 5 s con acciones.
 - **Editor de anotaciones**: flecha, rectángulo, elipse, línea, lápiz, resaltador, texto, pasos
   numerados, pixelado/desenfoque, recorte, deshacer/rehacer, color y grosor.
@@ -40,7 +40,8 @@ Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetr�
 - **Grabación**: MP4 H.264 de región, ventana o monitor; audio sin sonido, sistema (WASAPI
   loopback), micrófono o ambos; 30/60 fps; barra de control con pausa y parada.
 - **Bandeja del sistema** con menú de capturas, grabación, ajustes, integración con navegador y salida.
-- **Enlaces profundos** `recortes://capture?mode=region|window|fullscreen|record|toolbar|settings`.
+- **Enlaces profundos** `guino://capture?mode=region|window|fullscreen|record|toolbar|settings`
+  (también acepta el antiguo `recortes://`).
 - **Asistente de primer arranque**: atajo principal, detección de navegadores Chromium e
   instalación guiada del lanzador (extensión MV3).
 
@@ -61,17 +62,17 @@ se reasignan en `chrome://extensions/shortcuts`.
 
 ## Extensión de navegador
 
-El lanzador vive en `extension/` (Manifest V3) y abre `recortes://` desde el popup. Su ID es fijo
+El lanzador vive en `extension/` (Manifest V3) y abre `guino://` desde el popup. Su ID es fijo
 (`ahnlnofohkmhbiifnhebkipdknmpoban`) porque `manifest.json` incluye una `key` pública.
 
 1. **Asistente** (recomendado): al primer arranque, o desde **Ajustes → Integración con navegadores**
    o la bandeja (**Integrar con navegador…**), elige el navegador y pulsa *Agregar acceso directo*.
-   Recortes Pro copia la carpeta a `%LOCALAPPDATA%\RecortesPro\extension`, abre la página de
+   guiño copia la carpeta a `%LOCALAPPDATA%\RecortesPro\extension`, abre la página de
    extensiones y deja la ruta en el portapapeles.
 2. En el navegador: activa **Modo de desarrollador**, pulsa **Cargar descomprimida** y elige la
    ruta copiada.
-3. Opcional: marca **Sin aviso** en el asistente para que Chromium no pregunte «¿Abrir Recortes
-   Pro?». Se escribe la política `AutoLaunchProtocolsFromOrigins` en
+3. Opcional: marca **Sin aviso** en el asistente para que Chromium no pregunte «¿Abrir guiño?».
+   Se escribe la política `AutoLaunchProtocolsFromOrigins` (protocolos `guino` y `recortes`) en
    `HKCU\Software\Policies\{Google\Chrome|Microsoft\Edge|BraveSoftware\Brave|Chromium}`. Chrome
    la mostrará como *administrado por la organización*; Vivaldi y Opera no admiten políticas y
    mantienen el aviso del sistema.
@@ -111,7 +112,8 @@ npm run build
 
 El perfil `release` usa `lto = true`, `codegen-units = 1`, `opt-level = "s"` y `strip = true`.
 El instalador NSIS es por usuario (`currentUser`), en español, e instala WebView2 con el
-bootstrapper si falta.
+bootstrapper si falta. El producto se llama `guiño`; el binario es `guino.exe` (ASCII) y el
+instalador `guiño_<versión>_x64-setup.exe`.
 
 ## Estructura
 
@@ -123,7 +125,7 @@ recortes-pro/
       settings.rs       Settings (serde) + load/save con tauri-plugin-store
       shortcuts.rs      registro de atajos globales desde Settings
       tray.rs           icono y menú de bandeja
-      deeplink.rs       parser de recortes://
+      deeplink.rs       parser de guino:// (con alias recortes://)
       actions.rs        despacho central de acciones y ventanas (toolbar, ajustes, asistente)
       browser.rs        detección de navegadores, extensión y políticas de protocolo
       capture/          capturas xcap (pantalla, ventana, región)

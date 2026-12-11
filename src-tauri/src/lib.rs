@@ -1,4 +1,4 @@
-//! Recortes Pro — application shell.
+//! guiño — application shell.
 //!
 //! Batch 2 wiring: region/window/fullscreen still captures, the freeze-frame overlay
 //! and the clipboard + autosave + thumbnail output pipeline.
@@ -40,7 +40,7 @@ pub fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
     .map_err(|err| err.to_string())
 }
 
-/// Parses and dispatches a `recortes://` URL, logging every failure.
+/// Parses and dispatches a `guino://` (or legacy `recortes://`) URL, logging every failure.
 ///
 /// The de-duplication lives here because the same URL can be announced twice (deep-link
 /// plugin init plus single-instance forwarding); one gesture must only run once.
@@ -64,9 +64,7 @@ pub fn handle_deeplink(app: &AppHandle, raw: &str) {
 
 /// True when `argv` carries a deep link; the plugin already forwarded it to `on_open_url`.
 fn carries_deeplink(argv: &[String]) -> bool {
-    argv.iter()
-        .skip(1)
-        .any(|arg| arg.to_ascii_lowercase().starts_with(deeplink::SCHEME))
+    argv.iter().skip(1).any(|arg| deeplink::has_scheme(arg))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -168,8 +166,10 @@ pub fn run() {
             tray::create(&handle)?;
 
             #[cfg(desktop)]
-            if let Err(err) = app.deep_link().register(deeplink::SCHEME) {
-                eprintln!("[deeplink] no se pudo registrar el esquema: {err}");
+            for scheme in [deeplink::SCHEME, deeplink::LEGACY_SCHEME] {
+                if let Err(err) = app.deep_link().register(scheme) {
+                    eprintln!("[deeplink] no se pudo registrar el esquema {scheme}: {err}");
+                }
             }
 
             // Listen before reading the pending URL: a forwarded link from a second instance
@@ -218,7 +218,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error al iniciar Recortes Pro");
+        .expect("error al iniciar guiño");
 
     app.run(|handle, event| {
         // Finalising an MP4 joins the encoder thread: keep the event loop answering while

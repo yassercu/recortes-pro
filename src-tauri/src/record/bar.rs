@@ -89,7 +89,7 @@ pub fn open(app: &AppHandle, target: Target, region: Rect) -> Result<(), String>
         Some(window) => window,
         None => {
             let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("recbar.html".into()))
-                .title("Grabando — Recortes Pro")
+                .title("Grabando — guiño")
                 .inner_size(f64::from(SIZE.0), f64::from(SIZE.1))
                 .decorations(false)
                 .transparent(true)

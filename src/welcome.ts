@@ -155,7 +155,7 @@ function policyToggle(browser: BrowserInfo): HTMLLabelElement {
   const box = document.createElement("input");
   box.type = "checkbox";
   box.disabled = !browser.policySupported;
-  box.setAttribute("aria-label", `Evitar el aviso al abrir Recortes Pro desde ${browser.name}`);
+  box.setAttribute("aria-label", `Evitar el aviso al abrir guiño desde ${browser.name}`);
 
   const text = document.createElement("span");
   text.textContent = browser.policySupported ? "Sin aviso" : "Sin políticas";

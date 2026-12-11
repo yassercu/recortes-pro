@@ -237,7 +237,7 @@ fn show_thumbnail(app: &AppHandle, record: &CaptureRecord) -> Result<(), OutputE
     let window = match app.get_webview_window("thumb") {
         Some(window) => window,
         None => WebviewWindowBuilder::new(app, "thumb", WebviewUrl::App("thumb.html".into()))
-            .title("Recortes Pro — miniatura")
+            .title("guiño — miniatura")
             .inner_size(f64::from(THUMB_WIDTH), f64::from(THUMB_HEIGHT))
             .decorations(false)
             .transparent(true)

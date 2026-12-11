@@ -374,7 +374,7 @@ async function runSave(mode: SaveMode): Promise<void> {
     if (mode === "saveAs") {
       target = await save({
         title: "Guardar imagen editada",
-        defaultPath: `Recorte_${captureId}.png`,
+        defaultPath: `Captura_${captureId}.png`,
         filters: [{ name: "PNG", extensions: ["png"] }],
       });
       if (target === null) {
