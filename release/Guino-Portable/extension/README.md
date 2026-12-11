@@ -1,7 +1,7 @@
-# Recortes Pro — Lanzador (extensión de Chromium)
+# guiño — Lanzador (extensión de Chromium)
 
-Extensión MV3 que abre la app de escritorio **Recortes Pro** desde el navegador
-mediante enlaces `recortes://capture?mode=…`. Incluye atajos globales y un popup
+Extensión MV3 que abre la app de escritorio **guiño** desde el navegador
+mediante enlaces `guino://capture?mode=…`. Incluye atajos globales y un popup
 compacto con las cuatro acciones principales (Región, Ventana, Pantalla completa
 y Grabar).
 
@@ -40,26 +40,26 @@ Para cambiarlos: `chrome://extensions/shortcuts` (o el enlace
 otro del navegador o del sistema; elige otra combinación. Evita `PrintScreen` y
 `Win+Shift+S`, que ya usa Windows.
 
-## Evitar el aviso «¿Abrir Recortes Pro?»
+## Evitar el aviso «¿Abrir guiño?»
 
 Al pulsar un botón, Chromium muestra una confirmación antes de lanzar el esquema
-`recortes://`. Opciones para no verla:
+`guino://` (la app también acepta el antiguo `recortes://`). Opciones para no verla:
 
 1. **Simple:** en el diálogo, marca *«Recordar mi elección para enlaces de este
    tipo»* / *«Permitir siempre…»* y acepta. Chrome recuerda la decisión para el
    origen de la extensión.
 2. **Administrada (recomendada, sin clics):** aplica la política
    `AutoLaunchProtocolsFromOrigins` con el origen
-   `chrome-extension://ahnlnofohkmhbiifnhebkipdknmpoban` y el protocolo
-   `recortes`. En Windows se despliega por GPO/registro en
+   `chrome-extension://ahnlnofohkmhbiifnhebkipdknmpoban` y los protocolos
+   `guino` y `recortes`. En Windows se despliega por GPO/registro en
    `SOFTWARE\Policies\Google\Chrome\AutoLaunchProtocolsFromOrigins` (o el
-   equivalente de Edge/Brave). El asistente de primer arranque de Recortes Pro
+   equivalente de Edge/Brave). El asistente de primer arranque de guiño
    puede aplicarla por ti.
 
 ## Solución de problemas
 
-- **No pasa nada al pulsar un botón:** comprueba que Recortes Pro está instalado
-  y registra el esquema `recortes://` (el instalador lo hace). Revisa la consola
+- **No pasa nada al pulsar un botón:** comprueba que guiño está instalado
+  y registra el esquema `guino://` (el instalador lo hace). Revisa la consola
   del service worker en `chrome://extensions` → *Errores*.
 - **El atajo no responde:** otro programa lo está capturando. Cambia el atajo en
   `chrome://extensions/shortcuts`.

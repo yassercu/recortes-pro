@@ -1,12 +1,12 @@
 /**
- * Recortes Pro — popup logic.
+ * guiño — popup logic.
  *
- * Navigation to recortes:// from an extension popup is allowed because it
+ * Navigation to guino:// from an extension popup is allowed because it
  * happens inside a user gesture; location.href is the most reliable hand-off
  * (chrome.tabs.* is not exposed to popups as a navigation target here).
  */
 
-const PROTOCOL_PREFIX = "recortes://capture?mode=";
+const PROTOCOL_PREFIX = "guino://capture?mode=";
 const VALID_MODES = new Set(["region", "window", "fullscreen", "record"]);
 const CLOSE_DELAY_MS = 250;
 const SHORTCUTS_URL = "chrome://extensions/shortcuts";
