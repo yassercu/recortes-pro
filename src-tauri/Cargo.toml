@@ -27,6 +27,14 @@ tauri-plugin-opener = "2.7"
 tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
 tauri-plugin-store = "2.5"
 thiserror = "2.0"
+chrono = "0.4"
+image = "0.25"
+xcap = { version = "0.10", features = ["wgc"] }
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_System_Threading",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 [profile.release]
 codegen-units = 1

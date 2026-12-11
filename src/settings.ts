@@ -63,6 +63,7 @@ function render(settings: Settings): void {
   setRadio("imageFormat", settings.imageFormat);
   input("copyToClipboard").checked = settings.copyToClipboard;
   input("showThumbnail").checked = settings.showThumbnail;
+  input("fullscreenAllMonitors").checked = settings.fullscreenAllMonitors;
   input("playSound").checked = settings.playSound;
   setRadio("fps", String(settings.fps));
   byId<HTMLSelectElement>("defaultAudioMode").value = settings.defaultAudioMode;
@@ -90,6 +91,7 @@ function readForm(base: Settings): Settings {
     imageFormat: readRadio<ImageFormat>("imageFormat") ?? base.imageFormat,
     copyToClipboard: input("copyToClipboard").checked,
     showThumbnail: input("showThumbnail").checked,
+    fullscreenAllMonitors: input("fullscreenAllMonitors").checked,
     playSound: input("playSound").checked,
     defaultAudioMode: byId<HTMLSelectElement>("defaultAudioMode").value as AudioMode,
     fps: Number.parseInt(readRadio<string>("fps") ?? "30", 10),

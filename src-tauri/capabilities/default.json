@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permisos mínimos para la barra y las ventanas de captura (lotes 2-4).",
-  "windows": ["main", "welcome", "overlay-*", "editor-*", "pin-*"],
+  "windows": ["main", "welcome", "overlay-*", "thumb", "editor-*", "pin-*"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

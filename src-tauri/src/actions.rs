@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_notification::NotificationExt;
 
+use crate::capture::{self, CaptureMode};
+
 /// Everything the app can be asked to do from outside the webview.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -42,15 +44,21 @@ impl Action {
     }
 }
 
-/// Runs an action. Capture/recording are stubs until batch 2.
+/// Runs an action. Recording is still a stub until batch 4.
 pub fn dispatch(app: &AppHandle, action: Action) -> Result<(), String> {
     match action {
         Action::ShowToolbar => show_toolbar(app),
         Action::OpenSettings => open_settings(app),
-        Action::CaptureRegion
-        | Action::CaptureWindow
-        | Action::CaptureFullscreen
-        | Action::ToggleRecording => {
+        Action::CaptureRegion => {
+            capture::request(app, CaptureMode::Region).map_err(|err| err.to_string())
+        }
+        Action::CaptureWindow => {
+            capture::request(app, CaptureMode::Window).map_err(|err| err.to_string())
+        }
+        Action::CaptureFullscreen => {
+            capture::request(app, CaptureMode::Fullscreen).map_err(|err| err.to_string())
+        }
+        Action::ToggleRecording => {
             eprintln!("[actions] {} solicitado (pendiente de implementar)", action.label());
             let _ = app.emit("action-requested", action);
             app.notification()

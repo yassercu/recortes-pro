@@ -11,7 +11,12 @@ export type IconName =
   | "close"
   | "folder"
   | "keyboard"
-  | "check";
+  | "check"
+  | "copy"
+  | "save"
+  | "edit"
+  | "pin"
+  | "ocr";
 
 const wrap = (body: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -32,6 +37,17 @@ export const ICONS: Record<IconName, string> = {
   folder: wrap('<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17z"/>'),
   keyboard: wrap('<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01"/><path d="M10 10h.01"/><path d="M13.5 10h.01"/><path d="M17 10h.01"/><path d="M8 14h8"/>'),
   check: wrap('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  copy: wrap(
+    '<rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3H5.5A2.5 2.5 0 0 0 3 5.5v7A2.5 2.5 0 0 0 5.5 15"/>',
+  ),
+  save: wrap(
+    '<path d="M5 3h10l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h7"/><rect x="7" y="13" width="10" height="7" rx="1.5"/>',
+  ),
+  edit: wrap('<path d="M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m14.5 5.5 4 4"/>'),
+  pin: wrap('<path d="M9 3h6l-1 5 3.5 3.5H5.5L9 8z"/><path d="M12 11.5V21"/>'),
+  ocr: wrap(
+    '<path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 12h8"/>',
+  ),
 };
 
 /** Brand mark extracted from `assets/brand/icono.svg`, accent-aware. */

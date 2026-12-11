@@ -1,10 +1,12 @@
 //! Recortes Pro — application shell.
 //!
-//! Batch 1 wiring: toolbar window, settings, tray, global shortcuts and deep links.
-//! Captures, recording and the editor are intentionally stubbed.
+//! Batch 2 wiring: region/window/fullscreen still captures, the freeze-frame overlay
+//! and the clipboard + autosave + thumbnail output pipeline.
 
 mod actions;
+mod capture;
 mod deeplink;
+mod output;
 mod settings;
 mod shortcuts;
 mod tray;
@@ -82,6 +84,8 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .manage(shortcuts::HotkeyState::default())
+        .manage(capture::CaptureState::default())
+        .manage(output::OutputState::default())
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
             settings::save_settings,
@@ -89,6 +93,18 @@ pub fn run() {
             actions::hide_toolbar_cmd,
             actions::toggle_toolbar_cmd,
             actions::quit_app,
+            capture::overlay_ready,
+            capture::get_overlay_info,
+            capture::get_overlay_frame,
+            capture::finish_region,
+            capture::finish_window,
+            capture::cancel_region,
+            capture::set_capture_delay,
+            output::get_last_capture,
+            output::get_thumb_preview,
+            output::copy_last_capture,
+            output::open_capture_folder,
+            output::copy_text,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

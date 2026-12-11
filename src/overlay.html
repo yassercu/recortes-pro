@@ -4,27 +4,51 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <title>Selección de región — Recortes Pro</title>
+    <title>Selección — Recortes Pro</title>
     <link rel="stylesheet" href="./styles/tokens.css" />
     <link rel="stylesheet" href="./styles/base.css" />
-    <style>
-      body {
-        background: rgba(20, 32, 27, 0.55);
-      }
-    </style>
+    <link rel="stylesheet" href="./styles/overlay.css" />
   </head>
-  <body>
-    <div class="placeholder">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 256 256">
-          <rect x="8" y="8" width="240" height="240" rx="76" fill="var(--brand-accent)" />
-          <rect x="46" y="96" width="64" height="64" rx="19" fill="var(--brand-dark)" />
-          <path d="M146 142Q172 100 198 142" fill="none" stroke="var(--brand-dark)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </span>
-      <span class="chip">Lote 2</span>
-      <h1>Selección de región</h1>
-      <p>Overlay con foto congelada, lupa 8× y coordenadas. Pendiente de implementar.</p>
+  <body class="overlay-body">
+    <canvas id="stage" class="stage"></canvas>
+
+    <canvas id="magnifier" class="magnifier" width="120" height="120" hidden></canvas>
+    <div class="magnifier-info" id="magnifier-info">
+      <span class="swatch" id="magnifier-swatch"></span>
+      <span id="magnifier-hex">#000000</span>
+      <span class="coords" id="magnifier-coords">0, 0</span>
     </div>
+
+    <div class="size-label" id="size-label"></div>
+
+    <div class="window-chip" id="window-chip">
+      <span class="title" id="window-title"></span>
+      <span class="app" id="window-app"></span>
+    </div>
+
+    <div class="mini" id="mini">
+      <button class="mini-btn mini-btn--accent" type="button" data-intent="copy">
+        <span class="icon" data-icon="copy"></span>Copiar
+      </button>
+      <button class="mini-btn" type="button" data-intent="save">
+        <span class="icon" data-icon="save"></span>Guardar
+      </button>
+      <span class="mini-sep"></span>
+      <button class="mini-btn" type="button" disabled title="Próximamente">
+        <span class="icon" data-icon="edit"></span>Editar
+      </button>
+      <button class="mini-btn" type="button" disabled title="Próximamente">
+        <span class="icon" data-icon="pin"></span>Fijar
+      </button>
+      <button class="mini-btn" type="button" disabled title="Próximamente">
+        <span class="icon" data-icon="ocr"></span>OCR
+      </button>
+      <span class="mini-sep"></span>
+      <button class="mini-btn mini-btn--ghost" type="button" data-action="cancel">Cancelar</button>
+    </div>
+
+    <div class="hint" id="hint"></div>
+
+    <script type="module" src="./overlay.ts"></script>
   </body>
 </html>

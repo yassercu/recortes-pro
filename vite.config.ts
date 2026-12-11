@@ -21,6 +21,7 @@ export default defineConfig({
       input: {
         toolbar: "src/toolbar.html",
         overlay: "src/overlay.html",
+        thumb: "src/thumb.html",
         editor: "src/editor.html",
         pin: "src/pin.html",
         settings: "src/settings.html",

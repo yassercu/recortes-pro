@@ -45,6 +45,8 @@ pub struct Settings {
     pub show_thumbnail: bool,
     pub play_sound: bool,
     pub autostart: bool,
+    /// Fullscreen captures stitch every monitor instead of using the one under the cursor.
+    pub fullscreen_all_monitors: bool,
     pub default_audio_mode: AudioMode,
     pub fps: u32,
     pub accent_color: String,
@@ -71,6 +73,7 @@ impl Default for Settings {
             show_thumbnail: true,
             play_sound: true,
             autostart: false,
+            fullscreen_all_monitors: false,
             default_audio_mode: AudioMode::None,
             fps: 30,
             accent_color: DEFAULT_ACCENT.into(),

@@ -1,0 +1,162 @@
+/* Floating capture toast (bottom-right). Frameless, transparent, auto-closing. */
+.thumb-body {
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 6px;
+  overflow: hidden;
+  background: transparent;
+}
+
+.thumb-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--glass-border);
+  background: linear-gradient(180deg, rgba(32, 49, 41, 0.97), rgba(20, 32, 27, 0.96));
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  overflow: hidden;
+  transform: translateX(115%);
+  opacity: 0;
+  transition:
+    transform var(--motion-slow) var(--ease-out),
+    opacity var(--motion-slow) var(--ease-out);
+}
+
+.thumb-card.is-in {
+  transform: none;
+  opacity: 1;
+}
+
+.thumb-preview {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: rgba(9, 16, 13, 0.85);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.thumb-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.thumb-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(9, 16, 13, 0.82);
+  border: 1px solid var(--glass-border-accent);
+  color: var(--brand-accent);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.thumb-dims {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 3px 7px;
+  border-radius: var(--radius-sm);
+  background: rgba(9, 16, 13, 0.82);
+  border: 1px solid var(--glass-border);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.thumb-footer {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 7px;
+}
+
+.thumb-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  padding-right: 4px;
+}
+
+.thumb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 7px;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.thumb-btn .icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.thumb-btn .icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.thumb-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+  transform: scale(1.05);
+}
+
+.thumb-btn--accent {
+  color: var(--brand-accent);
+  background: rgba(201, 244, 88, 0.12);
+}
+
+.thumb-btn--accent:hover:not(:disabled) {
+  color: var(--brand-dark);
+  background: var(--brand-accent);
+}
+
+.thumb-btn:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb-card {
+    transition: none;
+    transform: none;
+    opacity: 1;
+  }
+  .thumb-btn:hover:not(:disabled) {
+    transform: none;
+  }
+}

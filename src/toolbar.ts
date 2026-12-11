@@ -1,9 +1,12 @@
 import { listen } from "@tauri-apps/api/event";
+import { LogicalSize } from "@tauri-apps/api/dpi";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   getSettings,
   hideToolbar,
   runAction,
   saveSettings,
+  setCaptureDelay,
   type ActionName,
   type AudioMode,
   type Settings,
@@ -19,9 +22,18 @@ const AUDIO_LABEL: Readonly<Record<AudioMode, string>> = {
 };
 const DELAYS: readonly number[] = [0, 3, 5, 10];
 
+/** Window is exactly the bar plus 4px of shadow room; tooltips grow it on demand. */
+const BAR_WIDTH = 468;
+const BAR_HEIGHT = 60;
+const TOOLTIP_EXTRA = 34;
+
 let settings: Settings | null = null;
 let audioMode: AudioMode = "none";
 let delayIndex = 0;
+let countdownTimer = 0;
+let tooltipTimer = 0;
+
+const appWindow = getCurrentWindow();
 
 function byId<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -36,6 +48,8 @@ const recordButton = byId<HTMLButtonElement>("btn-record");
 const audioButton = byId<HTMLButtonElement>("btn-audio");
 const delayButton = byId<HTMLButtonElement>("btn-delay");
 const delayLabel = byId<HTMLSpanElement>("delay-label");
+const countdown = byId<HTMLDivElement>("countdown");
+const countdownValue = byId<HTMLSpanElement>("countdown-value");
 
 function logError(scope: string, error: unknown): void {
   console.error(`[toolbar] ${scope}`, error);
@@ -70,8 +84,12 @@ function renderAudioTooltip(): void {
   audioButton.dataset["tooltip"] = `Audio: ${AUDIO_LABEL[audioMode]} · clic para cambiar`;
 }
 
+function currentDelay(): number {
+  return DELAYS[delayIndex] ?? 0;
+}
+
 function renderDelay(): void {
-  const seconds = DELAYS[delayIndex] ?? 0;
+  const seconds = currentDelay();
   delayLabel.textContent = `${seconds}s`;
   delayButton.dataset["tooltip"] =
     seconds === 0 ? "Retardo: sin retardo" : `Retardo: ${seconds} s antes de capturar`;
@@ -95,6 +113,68 @@ function replayEntrance(): void {
   void bar.offsetWidth;
   bar.classList.remove("is-reentering");
 }
+
+/* --- Countdown badge ---------------------------------------------------- */
+
+function hideCountdown(): void {
+  window.clearInterval(countdownTimer);
+  countdown.classList.remove("is-visible", "is-error");
+}
+
+function startCountdown(seconds: number): void {
+  const total = Math.max(1, Math.round(seconds));
+  window.clearInterval(countdownTimer);
+  countdown.classList.remove("is-error");
+  countdown.classList.add("is-visible");
+  countdownValue.textContent = String(total);
+
+  let remaining = total;
+  countdownTimer = window.setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      hideCountdown();
+      return;
+    }
+    countdownValue.textContent = String(remaining);
+  }, 1000);
+}
+
+function showFailure(message: string): void {
+  window.clearInterval(countdownTimer);
+  countdown.classList.add("is-visible", "is-error");
+  countdownValue.textContent = "!";
+  countdown.title = message;
+  countdownTimer = window.setInterval(hideCountdown, 3000);
+}
+
+/* --- Tooltip room ------------------------------------------------------- */
+
+function setBarHeight(height: number): void {
+  appWindow
+    .setSize(new LogicalSize(BAR_WIDTH, height))
+    .catch((error: unknown) => logError("redimensionar la barra", error));
+}
+
+function growForTooltip(): void {
+  window.clearTimeout(tooltipTimer);
+  setBarHeight(BAR_HEIGHT + TOOLTIP_EXTRA);
+}
+
+function shrinkAfterTooltip(): void {
+  window.clearTimeout(tooltipTimer);
+  tooltipTimer = window.setTimeout(() => setBarHeight(BAR_HEIGHT), 160);
+}
+
+function wireTooltips(): void {
+  document.querySelectorAll<HTMLElement>("[data-tooltip]").forEach((node) => {
+    node.addEventListener("pointerenter", growForTooltip);
+    node.addEventListener("pointerleave", shrinkAfterTooltip);
+    node.addEventListener("focusin", growForTooltip);
+    node.addEventListener("focusout", shrinkAfterTooltip);
+  });
+}
+
+/* --- Wiring ------------------------------------------------------------- */
 
 function wire(): void {
   document.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((button) => {
@@ -124,6 +204,7 @@ function wire(): void {
   delayButton.addEventListener("click", () => {
     delayIndex = (delayIndex + 1) % DELAYS.length;
     renderDelay();
+    setCaptureDelay(currentDelay()).catch((error: unknown) => logError("fijar retardo", error));
   });
 
   document.addEventListener("keydown", (event) => {
@@ -138,12 +219,22 @@ function wire(): void {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       replayEntrance();
+      // The capture flow hides the toolbar on every capture; keep the size minimal.
+      setBarHeight(BAR_HEIGHT);
     }
   });
 
   void listen<Settings>("settings-changed", (event) => applySettings(event.payload)).catch(
     (error: unknown) => logError("escuchar settings-changed", error),
   );
+  void listen<number>("capture-countdown", (event) => startCountdown(event.payload)).catch(
+    (error: unknown) => logError("escuchar capture-countdown", error),
+  );
+  void listen<string>("capture-failed", (event) => showFailure(event.payload)).catch(
+    (error: unknown) => logError("escuchar capture-failed", error),
+  );
+
+  wireTooltips();
 }
 
 async function init(): Promise<void> {
@@ -151,6 +242,8 @@ async function init(): Promise<void> {
   mountIcons();
   wire();
   renderDelay();
+  setBarHeight(BAR_HEIGHT);
+  setCaptureDelay(currentDelay()).catch((error: unknown) => logError("fijar retardo", error));
 
   try {
     applySettings(await getSettings());
