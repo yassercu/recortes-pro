@@ -31,8 +31,15 @@ chrono = "0.4"
 image = "0.25"
 xcap = { version = "0.10", features = ["wgc"] }
 windows = { version = "0.62", features = [
+  "Foundation",
+  "Foundation_Collections",
+  "Globalization",
+  "Graphics_Imaging",
+  "Media_Ocr",
+  "Storage_Streams",
   "Win32_Foundation",
   "Win32_System_Threading",
+  "Win32_System_WinRT",
   "Win32_UI_WindowsAndMessaging",
 ] }
 

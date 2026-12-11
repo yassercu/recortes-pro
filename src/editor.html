@@ -7,12 +7,118 @@
     <title>Editor — Recortes Pro</title>
     <link rel="stylesheet" href="./styles/tokens.css" />
     <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/editor.css" />
   </head>
-  <body class="page">
-    <div class="placeholder">
-      <span class="chip">Lote 3</span>
-      <h1>Editor de anotaciones</h1>
-      <p>Flechas, formas, texto, pixelado, recorte, deshacer/rehacer. Pendiente de implementar.</p>
-    </div>
+  <body class="editor-body">
+    <header class="editor-bar" id="editor-bar">
+      <div class="editor-group" id="tool-group">
+        <button class="tool-btn is-active" type="button" data-tool="select" title="Seleccionar y mover">
+          <span class="icon" data-icon="cursor"></span>
+        </button>
+        <button class="tool-btn" type="button" data-tool="arrow" title="Flecha">
+          <span class="icon" data-icon="arrow"></span>
+        </button>
+        <button class="tool-btn" type="button" data-tool="rectangle" title="Rectángulo">
+          <span class="icon" data-icon="square"></span>
+        </button>
+        <button class="tool-btn" type="button" data-tool="ellipse" title="Elipse">
+          <span class="icon" data-icon="circle"></span>
+        </button>
+        <button class="tool-btn" type="button" data-tool="line" title="Línea">
+          <span class="icon" data-icon="line"></span>
+        </button>
+        <button class="tool-btn" type="button" data-tool="pen" title="Lápiz">
+          <span class="icon" data-icon="pen"></span>
+        </button>
+        <button class="tool-btn" type="button" data-tool="highlighter" title="Rotulador">
+          <span class="icon" data-icon="highlighter"></span>
+        </button>
+        <button class="tool-btn" type="button" data-tool="text" title="Texto">
+          <span class="icon" data-icon="text"></span>
+        </button>
+        <button class="tool-btn" type="button" data-tool="step" title="Paso numerado">
+          <span class="icon" data-icon="step"></span>
+        </button>
+        <button class="tool-btn" type="button" data-tool="pixelate" title="Pixelar">
+          <span class="icon" data-icon="pixelate"></span>
+        </button>
+        <button class="tool-btn" type="button" data-tool="blur" title="Desenfocar">
+          <span class="icon" data-icon="blur"></span>
+        </button>
+        <button class="tool-btn" type="button" data-tool="crop" title="Recortar">
+          <span class="icon" data-icon="crop"></span>
+        </button>
+      </div>
+
+      <span class="editor-sep"></span>
+
+      <div class="editor-group" id="color-group">
+        <button class="swatch is-active" type="button" data-color="#C9F458" style="--swatch: #c9f458" title="Verde lima"></button>
+        <button class="swatch" type="button" data-color="#FF5A5F" style="--swatch: #ff5a5f" title="Rojo"></button>
+        <button class="swatch" type="button" data-color="#FFD43B" style="--swatch: #ffd43b" title="Amarillo"></button>
+        <button class="swatch" type="button" data-color="#4DA3FF" style="--swatch: #4da3ff" title="Azul"></button>
+        <button class="swatch" type="button" data-color="#FFFFFF" style="--swatch: #ffffff" title="Blanco"></button>
+        <button class="swatch" type="button" data-color="#000000" style="--swatch: #000000" title="Negro"></button>
+        <label class="swatch swatch--custom" title="Color personalizado">
+          <input id="custom-color" type="color" value="#c9f458" aria-label="Color personalizado" />
+        </label>
+      </div>
+
+      <span class="editor-sep"></span>
+
+      <div class="editor-group" id="width-group">
+        <button class="width-btn" type="button" data-width="2" title="Trazo fino">2</button>
+        <button class="width-btn is-active" type="button" data-width="4" title="Trazo medio">4</button>
+        <button class="width-btn" type="button" data-width="8" title="Trazo grueso">8</button>
+      </div>
+
+      <span class="editor-sep"></span>
+
+      <div class="editor-group">
+        <button class="tool-btn" type="button" id="btn-undo" title="Deshacer (Ctrl+Z)" disabled>
+          <span class="icon" data-icon="undo"></span>
+        </button>
+        <button class="tool-btn" type="button" id="btn-redo" title="Rehacer (Ctrl+Y)" disabled>
+          <span class="icon" data-icon="redo"></span>
+        </button>
+        <button class="tool-btn" type="button" id="btn-fit" title="Ajustar a la ventana">
+          <span class="icon" data-icon="fit"></span>
+        </button>
+        <span class="zoom-label" id="zoom-label">100 %</span>
+      </div>
+
+      <span class="editor-spacer"></span>
+
+      <div class="editor-group" id="action-group">
+        <button class="action-btn" type="button" id="btn-copy" title="Copiar al portapapeles (Ctrl+C)">
+          <span class="icon" data-icon="copy"></span>Copiar
+        </button>
+        <button class="action-btn action-btn--accent" type="button" id="btn-save" title="Guardar en la carpeta de capturas (Ctrl+S)">
+          <span class="icon" data-icon="save"></span>Guardar
+        </button>
+        <button class="action-btn" type="button" id="btn-save-as" title="Guardar como…">Guardar como</button>
+        <span class="editor-sep"></span>
+        <button class="action-btn" type="button" id="btn-pin" title="Fijar en pantalla">
+          <span class="icon" data-icon="pin"></span>Fijar
+        </button>
+        <button class="action-btn" type="button" id="btn-ocr" title="Copiar el texto de la imagen">
+          <span class="icon" data-icon="ocr"></span>OCR
+        </button>
+      </div>
+    </header>
+
+    <main class="editor-stage" id="stage-wrap">
+      <canvas id="stage" class="stage"></canvas>
+      <textarea id="text-input" class="text-input" rows="1" spellcheck="false" hidden></textarea>
+      <div class="editor-toast" id="toast" hidden></div>
+    </main>
+
+    <footer class="editor-status">
+      <span id="status-size">—</span>
+      <span class="editor-status-sep">·</span>
+      <span id="status-hint">Selecciona una herramienta y arrastra sobre la imagen</span>
+    </footer>
+
+    <script type="module" src="./editor/main.ts"></script>
   </body>
 </html>

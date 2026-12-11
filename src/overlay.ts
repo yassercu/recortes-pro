@@ -13,6 +13,7 @@ import {
   overlayReady,
   type CaptureIntent,
   type CaptureMode,
+  type PostAction,
   type Rect,
   type WindowInfo,
 } from "./lib/api";
@@ -568,7 +569,7 @@ function nudge(deltaX: number, deltaY: number): void {
   updateChrome();
 }
 
-async function confirm(intent: CaptureIntent): Promise<void> {
+async function confirm(intent: CaptureIntent, post: PostAction | null = null): Promise<void> {
   if (selection === null || busy) {
     return;
   }
@@ -580,7 +581,7 @@ async function confirm(intent: CaptureIntent): Promise<void> {
     height: Math.max(1, Math.round(selection.height * scaleY)),
   };
   try {
-    await finishRegion(monitorIndex, physical, intent);
+    await finishRegion(monitorIndex, physical, intent, post);
   } catch (error) {
     busy = false;
     logError("confirmar selección", error);
@@ -688,6 +689,14 @@ function wire(): void {
       const intent = button.dataset["intent"];
       if (intent === "copy" || intent === "save" || intent === "both") {
         void confirm(intent);
+      }
+    });
+  });
+  mini.querySelectorAll<HTMLButtonElement>("[data-post]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const post = button.dataset["post"];
+      if (post === "edit" || post === "pin" || post === "ocr") {
+        void confirm("both", post);
       }
     });
   });

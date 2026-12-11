@@ -1,0 +1,341 @@
+/**
+ * Canvas renderer for the annotation editor.
+ *
+ * Shapes are drawn in image coordinates under a single view transform, so the exact same
+ * code paints the zoomed workspace and the 1:1 export.
+ */
+import {
+  handlePoints,
+  intersectRect,
+  rectBottom,
+  rectRight,
+  shapeBounds,
+  type Rect,
+  type Shape,
+} from "./model";
+
+/** CSS pixels per image pixel plus the image origin in CSS pixels. */
+export interface View {
+  readonly scale: number;
+  readonly offsetX: number;
+  readonly offsetY: number;
+}
+
+export interface Scene {
+  readonly base: CanvasImageSource;
+  readonly baseWidth: number;
+  readonly baseHeight: number;
+  readonly shapes: readonly Shape[];
+  readonly view: View;
+  readonly selectedId: string | null;
+  readonly draft: Shape | null;
+  readonly crop: Rect | null;
+}
+
+const FONT_STACK = '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
+const SELECTION_COLOR = "#C9F458";
+const HANDLE_SIZE = 8;
+const HANDLE_FILL = "#14201B";
+
+export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
+  const { view } = scene;
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+  ctx.imageSmoothingEnabled = view.scale < 1;
+  ctx.drawImage(
+    scene.base,
+    view.offsetX,
+    view.offsetY,
+    scene.baseWidth * view.scale,
+    scene.baseHeight * view.scale,
+  );
+
+  ctx.save();
+  ctx.translate(view.offsetX, view.offsetY);
+  ctx.scale(view.scale, view.scale);
+  for (const shape of scene.shapes) {
+    drawShape(ctx, shape, scene);
+  }
+  if (scene.draft !== null) {
+    drawShape(ctx, scene.draft, scene);
+  }
+  ctx.restore();
+
+  if (scene.crop !== null) {
+    drawCropMask(ctx, scene.crop, view);
+  }
+
+  const selected = scene.selectedId === null
+    ? null
+    : scene.shapes.find((shape) => shape.id === scene.selectedId) ?? null;
+  if (selected !== null) {
+    drawSelection(ctx, shapeBounds(selected), view);
+  }
+}
+
+/** One shape, in image coordinates (the caller has already applied the view). */
+export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, scene: Scene): void {
+  ctx.save();
+  ctx.strokeStyle = shape.color;
+  ctx.fillStyle = shape.color;
+  ctx.lineWidth = shape.strokeWidth;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  switch (shape.kind) {
+    case "arrow": {
+      drawLine(ctx, shape.start, shape.end);
+      drawArrowHead(ctx, shape.start, shape.end, shape.strokeWidth);
+      break;
+    }
+    case "line":
+      drawLine(ctx, shape.start, shape.end);
+      break;
+    case "rectangle":
+      ctx.strokeRect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
+      break;
+    case "ellipse": {
+      const centreX = shape.rect.x + shape.rect.width / 2;
+      const centreY = shape.rect.y + shape.rect.height / 2;
+      ctx.beginPath();
+      ctx.ellipse(
+        centreX,
+        centreY,
+        Math.max(0.5, shape.rect.width / 2),
+        Math.max(0.5, shape.rect.height / 2),
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+      break;
+    }
+    case "pen":
+      drawPath(ctx, shape.points);
+      break;
+    case "highlighter":
+      ctx.globalCompositeOperation = "multiply";
+      ctx.globalAlpha = 0.35;
+      drawPath(ctx, shape.points);
+      break;
+    case "text": {
+      ctx.font = `600 ${shape.fontSize}px ${FONT_STACK}`;
+      ctx.textBaseline = "alphabetic";
+      const lines = shape.text.split("\n");
+      lines.forEach((line, index) => {
+        ctx.fillText(line, shape.position.x, shape.position.y + index * shape.fontSize * 1.25);
+      });
+      break;
+    }
+    case "step": {
+      ctx.beginPath();
+      ctx.arc(shape.center.x, shape.center.y, shape.radius, 0, Math.PI * 2);
+      ctx.fillStyle = shape.color;
+      ctx.fill();
+      ctx.fillStyle = contrastText(shape.color);
+      ctx.font = `700 ${Math.round(shape.radius * 1.15)}px ${FONT_STACK}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(shape.index), shape.center.x, shape.center.y + 0.5);
+      break;
+    }
+    case "pixelate":
+      drawPixelate(ctx, scene, shape.rect, shape.block);
+      break;
+    case "blur":
+      drawBlur(ctx, scene, shape.rect, shape.radius);
+      break;
+  }
+  ctx.restore();
+}
+
+function drawLine(ctx: CanvasRenderingContext2D, start: { x: number; y: number }, end: { x: number; y: number }): void {
+  ctx.beginPath();
+  ctx.moveTo(start.x, start.y);
+  ctx.lineTo(end.x, end.y);
+  ctx.stroke();
+}
+
+function drawPath(ctx: CanvasRenderingContext2D, points: readonly { x: number; y: number }[]): void {
+  const first = points[0];
+  if (first === undefined) {
+    return;
+  }
+  ctx.beginPath();
+  ctx.moveTo(first.x, first.y);
+  if (points.length === 1) {
+    ctx.lineTo(first.x + 0.1, first.y);
+  } else {
+    for (let index = 1; index < points.length; index += 1) {
+      const point = points[index];
+      if (point !== undefined) {
+        ctx.lineTo(point.x, point.y);
+      }
+    }
+  }
+  ctx.stroke();
+}
+
+function drawArrowHead(
+  ctx: CanvasRenderingContext2D,
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+  width: number,
+): void {
+  const angle = Math.atan2(end.y - start.y, end.x - start.x);
+  const length = Math.max(10, width * 4);
+  const spread = Math.PI / 7;
+  ctx.beginPath();
+  ctx.moveTo(end.x, end.y);
+  ctx.lineTo(end.x - length * Math.cos(angle - spread), end.y - length * Math.sin(angle - spread));
+  ctx.lineTo(end.x - length * Math.cos(angle + spread), end.y - length * Math.sin(angle + spread));
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawPixelate(ctx: CanvasRenderingContext2D, scene: Scene, rect: Rect, block: number): void {
+  const clipped = intersectRect(rect, { x: 0, y: 0, width: scene.baseWidth, height: scene.baseHeight });
+  if (clipped === null) {
+    return;
+  }
+  const size = Math.max(2, block);
+  const smallWidth = Math.max(1, Math.round(clipped.width / size));
+  const smallHeight = Math.max(1, Math.round(clipped.height / size));
+  const small = document.createElement("canvas");
+  small.width = smallWidth;
+  small.height = smallHeight;
+  const smallContext = small.getContext("2d");
+  if (smallContext === null) {
+    return;
+  }
+  smallContext.imageSmoothingEnabled = false;
+  smallContext.drawImage(
+    scene.base,
+    clipped.x,
+    clipped.y,
+    clipped.width,
+    clipped.height,
+    0,
+    0,
+    smallWidth,
+    smallHeight,
+  );
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.beginPath();
+  ctx.rect(clipped.x, clipped.y, clipped.width, clipped.height);
+  ctx.clip();
+  ctx.drawImage(small, 0, 0, smallWidth, smallHeight, clipped.x, clipped.y, clipped.width, clipped.height);
+  ctx.restore();
+}
+
+function drawBlur(ctx: CanvasRenderingContext2D, scene: Scene, rect: Rect, radius: number): void {
+  const clipped = intersectRect(rect, { x: 0, y: 0, width: scene.baseWidth, height: scene.baseHeight });
+  if (clipped === null) {
+    return;
+  }
+  const deviceRadius = Math.max(1, radius * scene.view.scale);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(clipped.x, clipped.y, clipped.width, clipped.height);
+  ctx.clip();
+  ctx.filter = `blur(${deviceRadius}px)`;
+  ctx.drawImage(
+    scene.base,
+    clipped.x,
+    clipped.y,
+    clipped.width,
+    clipped.height,
+    clipped.x,
+    clipped.y,
+    clipped.width,
+    clipped.height,
+  );
+  ctx.filter = "none";
+  ctx.restore();
+}
+
+function drawSelection(ctx: CanvasRenderingContext2D, bounds: Rect, view: View): void {
+  const left = bounds.x * view.scale + view.offsetX;
+  const top = bounds.y * view.scale + view.offsetY;
+  const width = bounds.width * view.scale;
+  const height = bounds.height * view.scale;
+
+  ctx.save();
+  ctx.strokeStyle = SELECTION_COLOR;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 3]);
+  ctx.strokeRect(left - 1, top - 1, width + 2, height + 2);
+
+  ctx.setLineDash([]);
+  for (const { point } of handlePoints(bounds)) {
+    const x = point.x * view.scale + view.offsetX;
+    const y = point.y * view.scale + view.offsetY;
+    ctx.fillStyle = SELECTION_COLOR;
+    ctx.fillRect(x - HANDLE_SIZE / 2, y - HANDLE_SIZE / 2, HANDLE_SIZE, HANDLE_SIZE);
+    ctx.strokeStyle = HANDLE_FILL;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - HANDLE_SIZE / 2 + 0.5, y - HANDLE_SIZE / 2 + 0.5, HANDLE_SIZE - 1, HANDLE_SIZE - 1);
+  }
+  ctx.restore();
+}
+
+function drawCropMask(ctx: CanvasRenderingContext2D, crop: Rect, view: View): void {
+  const left = crop.x * view.scale + view.offsetX;
+  const top = crop.y * view.scale + view.offsetY;
+  const right = rectRight(crop) * view.scale + view.offsetX;
+  const bottom = rectBottom(crop) * view.scale + view.offsetY;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(8, 14, 11, 0.55)";
+  ctx.beginPath();
+  ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.rect(left, top, right - left, bottom - top);
+  ctx.fill("evenodd");
+  ctx.strokeStyle = SELECTION_COLOR;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1);
+  ctx.restore();
+}
+
+/** Renders the flattened image at native resolution into a fresh canvas. */
+export function renderFlattened(
+  base: CanvasImageSource,
+  width: number,
+  height: number,
+  shapes: readonly Shape[],
+): HTMLCanvasElement {
+  const output = document.createElement("canvas");
+  output.width = Math.max(1, Math.round(width));
+  output.height = Math.max(1, Math.round(height));
+  const ctx = output.getContext("2d");
+  if (ctx === null) {
+    throw new Error("No se pudo crear el lienzo de exportación");
+  }
+  drawScene(ctx, {
+    base,
+    baseWidth: output.width,
+    baseHeight: output.height,
+    shapes,
+    view: { scale: 1, offsetX: 0, offsetY: 0 },
+    selectedId: null,
+    draft: null,
+    crop: null,
+  });
+  return output;
+}
+
+/** Black or white text, whichever reads better on `color`. */
+export function contrastText(color: string): string {
+  const parsed = /^#?([0-9a-f]{6})$/i.exec(color.trim());
+  if (parsed === null) {
+    return "#FFFFFF";
+  }
+  const value = Number.parseInt(parsed[1] ?? "000000", 16);
+  const red = (value >> 16) & 0xff;
+  const green = (value >> 8) & 0xff;
+  const blue = value & 0xff;
+  const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
+  return luminance > 0.6 ? "#14201B" : "#FFFFFF";
+}

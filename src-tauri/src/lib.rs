@@ -4,8 +4,11 @@
 //! and the clipboard + autosave + thumbnail output pipeline.
 
 mod actions;
+mod annotate;
 mod capture;
 mod deeplink;
+mod handoff;
+mod ocr;
 mod output;
 mod settings;
 mod shortcuts;
@@ -86,6 +89,7 @@ pub fn run() {
         .manage(shortcuts::HotkeyState::default())
         .manage(capture::CaptureState::default())
         .manage(output::OutputState::default())
+        .manage(handoff::HandoffState::default())
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
             settings::save_settings,
@@ -105,6 +109,14 @@ pub fn run() {
             output::copy_last_capture,
             output::open_capture_folder,
             output::copy_text,
+            annotate::get_capture_png,
+            annotate::open_editor,
+            annotate::open_pin,
+            annotate::copy_capture,
+            annotate::save_capture,
+            annotate::register_edited,
+            annotate::save_edited,
+            ocr::run_ocr,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

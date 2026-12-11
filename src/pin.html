@@ -7,12 +7,27 @@
     <title>Imagen fijada — Recortes Pro</title>
     <link rel="stylesheet" href="./styles/tokens.css" />
     <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/pin.css" />
   </head>
-  <body class="page">
-    <div class="placeholder">
-      <span class="chip">Lote 3</span>
-      <h1>Ventana fijada</h1>
-      <p>Imagen siempre visible, arrastrable, con zoom y opacidad. Pendiente de implementar.</p>
+  <body class="pin-body">
+    <div class="pin-frame" id="frame" data-tauri-drag-region>
+      <img id="image" class="pin-image" alt="Imagen fijada" data-tauri-drag-region />
+
+      <div class="pin-menu" id="menu" hidden>
+        <button class="pin-menu-item" type="button" data-action="copy">Copiar</button>
+        <button class="pin-menu-item" type="button" data-action="save">Guardar</button>
+        <button class="pin-menu-item" type="button" data-action="edit">Editar</button>
+        <label class="pin-menu-item pin-menu-opacity">
+          Opacidad
+          <input id="opacity" type="range" min="20" max="100" step="5" value="100" />
+        </label>
+        <span class="pin-menu-sep"></span>
+        <button class="pin-menu-item pin-menu-item--danger" type="button" data-action="close">Cerrar</button>
+      </div>
+
+      <div class="pin-toast" id="toast" hidden></div>
     </div>
+
+    <script type="module" src="./pin.ts"></script>
   </body>
 </html>

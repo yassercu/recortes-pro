@@ -1,0 +1,162 @@
+/* Pinned image window: frameless, transparent, thin accent border and soft shadow. */
+.pin-body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+}
+
+.pin-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border-accent);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(9, 16, 13, 0.6);
+  overflow: hidden;
+  animation: pin-in var(--motion-slow) var(--ease-out) both;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+
+.pin-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: rgba(9, 16, 13, 0.9);
+  cursor: grab;
+}
+
+.pin-image:active {
+  cursor: grabbing;
+}
+
+@keyframes pin-in {
+  from {
+    transform: scale(0.96);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* Context menu */
+.pin-menu {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 168px;
+  padding: 5px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  animation: pin-menu-in var(--motion-fast) var(--ease-out) both;
+}
+
+.pin-menu[hidden] {
+  display: none;
+}
+
+@keyframes pin-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pin-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background var(--motion-fast) var(--ease-out);
+}
+
+.pin-menu-item:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pin-menu-item--danger:hover {
+  color: #ff8b8f;
+  background: rgba(255, 90, 95, 0.14);
+}
+
+.pin-menu-opacity {
+  cursor: default;
+  font-weight: 500;
+}
+
+.pin-menu-opacity:hover {
+  background: none;
+  color: var(--text-secondary);
+}
+
+.pin-menu-opacity input {
+  width: 84px;
+  accent-color: var(--brand-accent);
+}
+
+.pin-menu-sep {
+  height: 1px;
+  margin: 3px 4px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Small feedback chip */
+.pin-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--glass-border-accent);
+  background: rgba(9, 16, 13, 0.92);
+  color: var(--brand-accent);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pin-toast[hidden] {
+  display: none;
+}
+
+.pin-toast.is-error {
+  border-color: rgba(255, 90, 95, 0.45);
+  color: #ff8b8f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-frame,
+  .pin-menu {
+    animation: none;
+  }
+  .pin-frame {
+    transition: none;
+  }
+}

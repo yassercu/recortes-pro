@@ -64,6 +64,15 @@ impl CaptureIntent {
     }
 }
 
+/// Extra window the user asked for from the overlay mini-toolbar (SPEC §4–§6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PostAction {
+    Edit,
+    Pin,
+    Ocr,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum CaptureError {
     #[error("no se encontró ningún monitor")]
@@ -184,16 +193,15 @@ fn fullscreen(app: &AppHandle) -> Result<(), CaptureError> {
     let settings = crate::settings::load(app).map_err(CaptureError::System)?;
     let frames = screen::capture_all()?;
 
-    let image = if settings.fullscreen_all_monitors {
-        screen::stitch(&frames)?
+    let (image, origin) = if settings.fullscreen_all_monitors {
+        (screen::stitch(&frames)?, None)
     } else {
         let cursor = app.cursor_position().ok().map(|pos| (pos.x as i32, pos.y as i32));
-        screen::frame_at(&frames, cursor)
-            .map(|frame| frame.image.clone())
-            .ok_or(CaptureError::NoMonitors)?
+        let frame = screen::frame_at(&frames, cursor).ok_or(CaptureError::NoMonitors)?;
+        (frame.image.clone(), Some(frame.info.rect))
     };
 
-    let record = output::deliver(app, image, CaptureIntent::Both)?;
+    let record = output::deliver(app, image, CaptureIntent::Both, origin)?;
     if record.path.is_none() && !record.copied {
         eprintln!("[capture] la captura de pantalla completa no se guardó ni se copió");
     }
@@ -225,10 +233,24 @@ fn close_overlays_and_clear(app: &AppHandle) -> Result<(), String> {
     app.state::<CaptureState>().replace(None).map_err(|err| err.to_string())
 }
 
-fn hand_to_output(app: &AppHandle, image: image::RgbaImage, intent: CaptureIntent) {
+fn hand_to_output(
+    app: &AppHandle,
+    image: image::RgbaImage,
+    intent: CaptureIntent,
+    origin: Option<Rect>,
+    post: Option<PostAction>,
+) {
     let handle = app.clone();
-    std::thread::spawn(move || {
-        if let Err(err) = output::deliver(&handle, image, intent) {
+    std::thread::spawn(move || match output::deliver(&handle, image, intent, origin) {
+        Ok(record) => {
+            if let Some(action) = post {
+                if let Err(err) = crate::annotate::dispatch(&handle, action, record.id) {
+                    eprintln!("[capture] no se pudo abrir la acción {action:?}: {err}");
+                    let _ = handle.emit("capture-failed", err);
+                }
+            }
+        }
+        Err(err) => {
             eprintln!("[output] {err}");
             let _ = handle.emit("capture-failed", err.to_string());
         }
@@ -302,6 +324,8 @@ pub fn get_overlay_frame(app: AppHandle, index: u32) -> Result<Response, String>
 }
 
 #[tauri::command]
+// The IPC signature mirrors the frontend call; grouping it would only move the noise.
+#[allow(clippy::too_many_arguments)]
 pub fn finish_region(
     app: AppHandle,
     index: u32,
@@ -310,18 +334,26 @@ pub fn finish_region(
     width: u32,
     height: u32,
     intent: CaptureIntent,
+    post: Option<PostAction>,
 ) -> Result<(), String> {
-    let cropped = app
+    let (cropped, origin) = app
         .state::<CaptureState>()
         .with(|session| {
+            let monitor = session
+                .monitors
+                .iter()
+                .find(|monitor| monitor.index == index)
+                .ok_or(CaptureError::UnknownMonitor(index))?;
             let frame = session.frames.get(&index).ok_or(CaptureError::UnknownMonitor(index))?;
-            geometry::crop_frame(frame, Rect::new(x, y, width, height))
-                .ok_or(CaptureError::EmptySelection)
+            let cropped = geometry::crop_frame(frame, Rect::new(x, y, width, height))
+                .ok_or(CaptureError::EmptySelection)?;
+            let origin = Rect::new(monitor.rect.x + x, monitor.rect.y + y, cropped.width(), cropped.height());
+            Ok((cropped, origin))
         })
         .map_err(|err| err.to_string())?;
 
     close_overlays_and_clear(&app)?;
-    hand_to_output(&app, cropped, intent);
+    hand_to_output(&app, cropped, intent, Some(origin), post);
     Ok(())
 }
 
@@ -360,7 +392,7 @@ pub fn finish_window(app: AppHandle, index: u32, x: i32, y: i32) -> Result<(), S
         target.width, target.height, target.x, target.y
     );
     close_overlays_and_clear(&app)?;
-    hand_to_output(&app, cropped, CaptureIntent::Both);
+    hand_to_output(&app, cropped, CaptureIntent::Both, Some(target), None);
     Ok(())
 }
 

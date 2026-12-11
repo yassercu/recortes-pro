@@ -44,17 +44,41 @@ pub enum OutputError {
     Poisoned,
     #[error("no hay ninguna captura reciente")]
     NoCapture,
+    #[error("no se pudo registrar la captura: {0}")]
+    Handoff(String),
 }
 
 /// What happened to a finished capture, mirrored to the frontend.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CaptureRecord {
+    /// Id inside [`crate::handoff`], used by the editor, pins and OCR.
+    pub id: u64,
     pub path: Option<String>,
     pub width: u32,
     pub height: u32,
     pub created_at: String,
     pub copied: bool,
+}
+
+impl CaptureRecord {
+    /// Builds a record for an image that was saved/copied outside the capture pipeline.
+    #[must_use]
+    pub fn saved(
+        id: u64,
+        size: (u32, u32),
+        path: Option<PathBuf>,
+        copied: bool,
+    ) -> Self {
+        Self {
+            id,
+            path: path.map(|value| value.to_string_lossy().into_owned()),
+            width: size.0,
+            height: size.1,
+            created_at: Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+            copied,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -81,9 +105,24 @@ impl OutputState {
 }
 
 /// Runs the whole output pipeline for a finished crop.
-pub fn deliver(app: &AppHandle, image: RgbaImage, intent: CaptureIntent) -> Result<CaptureRecord, OutputError> {
+///
+/// The image is registered in the handoff store first so the thumbnail, the editor, pins
+/// and OCR can all reach the exact pixels that were captured.
+pub fn deliver(
+    app: &AppHandle,
+    image: RgbaImage,
+    intent: CaptureIntent,
+    origin: Option<Rect>,
+) -> Result<CaptureRecord, OutputError> {
     let settings = settings::load(app).map_err(OutputError::Settings)?;
+    let preview = encode_png(&image)?;
+    let id = app
+        .state::<crate::handoff::HandoffState>()
+        .insert(image.clone(), origin)
+        .map_err(|err| OutputError::Handoff(err.to_string()))?;
+
     let mut record = CaptureRecord {
+        id,
         path: None,
         width: image.width(),
         height: image.height(),
@@ -104,7 +143,6 @@ pub fn deliver(app: &AppHandle, image: RgbaImage, intent: CaptureIntent) -> Resu
         }
     }
 
-    let preview = encode_png(&image)?;
     app.state::<OutputState>().update(&record, preview)?;
 
     if settings.show_thumbnail {
@@ -160,13 +198,34 @@ fn write_jpg(path: &Path, image: &RgbaImage) -> Result<(), OutputError> {
         .map_err(|err| OutputError::Write(path.display().to_string(), err.to_string()))
 }
 
-fn copy_image(app: &AppHandle, image: &RgbaImage) -> Result<(), OutputError> {
+/// Writes `image` to an explicit path, picking PNG or JPEG from the extension.
+pub fn write_to_path(path: &Path, image: &RgbaImage) -> Result<(), OutputError> {
+    let is_jpeg = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            extension.eq_ignore_ascii_case("jpg") || extension.eq_ignore_ascii_case("jpeg")
+        });
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent)
+                .map_err(|err| OutputError::Folder(parent.display().to_string(), err.to_string()))?;
+        }
+    }
+    if is_jpeg {
+        write_jpg(path, image)
+    } else {
+        write_png(path, image)
+    }
+}
+
+pub(crate) fn copy_image(app: &AppHandle, image: &RgbaImage) -> Result<(), OutputError> {
     let owned = tauri::image::Image::new_owned(image.as_raw().clone(), image.width(), image.height());
     app.clipboard().write_image(&owned).map_err(|err| OutputError::Clipboard(err.to_string()))
 }
 
-/// PNG bytes used by the thumbnail preview and the "Copiar" button.
-fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, OutputError> {
+/// PNG bytes used by the thumbnail preview, the editor and the "Copiar" button.
+pub(crate) fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, OutputError> {
     let mut buffer = Vec::new();
     image::codecs::png::PngEncoder::new(&mut buffer)
         .write_image(image.as_raw(), image.width(), image.height(), image::ExtendedColorType::Rgba8)?;

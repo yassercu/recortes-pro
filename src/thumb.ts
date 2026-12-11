@@ -6,6 +6,9 @@ import {
   getLastCapture,
   getThumbPreview,
   openCaptureFolder,
+  openEditor,
+  openPin,
+  runOcr,
   type CaptureRecord,
 } from "./lib/api";
 import { mountIcons } from "./lib/icons";
@@ -15,6 +18,7 @@ const AUTO_CLOSE_MS = 5000;
 let timer = 0;
 let hovered = false;
 let previewUrl: string | null = null;
+let lastId = 0;
 
 function byId<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -80,6 +84,7 @@ async function refresh(record: CaptureRecord | null): Promise<void> {
   }
 
   if (record !== null) {
+    lastId = record.id;
     dims.textContent = `${record.width} × ${record.height}`;
     name.textContent = fileName(record.path);
     badge.textContent = record.copied ? "Copiada" : record.path !== null ? "Guardada" : "Captura lista";
@@ -114,6 +119,33 @@ function wire(): void {
     copyLastCapture()
       .then(() => flash("Copiada"))
       .catch((error: unknown) => logError("copiar", error));
+  });
+
+  byId<HTMLButtonElement>("btn-edit").addEventListener("click", () => {
+    if (lastId === 0) {
+      return;
+    }
+    openEditor(lastId)
+      .then(closeSelf)
+      .catch((error: unknown) => logError("abrir editor", error));
+  });
+
+  byId<HTMLButtonElement>("btn-pin").addEventListener("click", () => {
+    if (lastId === 0) {
+      return;
+    }
+    openPin(lastId)
+      .then(closeSelf)
+      .catch((error: unknown) => logError("fijar imagen", error));
+  });
+
+  byId<HTMLButtonElement>("btn-ocr").addEventListener("click", () => {
+    if (lastId === 0) {
+      return;
+    }
+    runOcr(lastId)
+      .then((summary) => flash(`OCR: ${summary.lines} líneas`))
+      .catch((error: unknown) => logError("ocr", error));
   });
 
   document.addEventListener("keydown", (event) => {

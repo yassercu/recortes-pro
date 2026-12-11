@@ -89,11 +89,19 @@ export interface OverlayInfo {
 }
 
 export interface CaptureRecord {
+  /** Id in the Rust handoff store; used by the editor, pins and OCR. */
+  id: number;
   path: string | null;
   width: number;
   height: number;
   createdAt: string;
   copied: boolean;
+}
+
+export interface OcrSummary {
+  lines: number;
+  characters: number;
+  preview: string;
 }
 
 export const overlayReady = (index: number): Promise<void> =>
@@ -106,11 +114,15 @@ export const getOverlayInfo = (index: number): Promise<OverlayInfo> =>
 export const getOverlayFrame = (index: number): Promise<ArrayBuffer> =>
   invoke<ArrayBuffer>("get_overlay_frame", { index });
 
+/** What to do with the crop besides copying/saving it. */
+export type PostAction = "edit" | "pin" | "ocr";
+
 export const finishRegion = (
   index: number,
   rect: Rect,
   intent: CaptureIntent,
-): Promise<void> => invoke<void>("finish_region", { index, ...rect, intent });
+  post: PostAction | null = null,
+): Promise<void> => invoke<void>("finish_region", { index, ...rect, intent, post });
 
 export const finishWindow = (index: number, x: number, y: number): Promise<void> =>
   invoke<void>("finish_window", { index, x, y });
@@ -128,3 +140,52 @@ export const copyLastCapture = (): Promise<void> => invoke<void>("copy_last_capt
 export const openCaptureFolder = (): Promise<void> => invoke<void>("open_capture_folder");
 
 export const copyText = (text: string): Promise<void> => invoke<void>("copy_text", { text });
+
+/* --- Editor, pins and OCR (batch 3) ------------------------------------- */
+
+/** Original capture as PNG bytes (ArrayBuffer). */
+export const getCapturePng = (id: number): Promise<ArrayBuffer> =>
+  invoke<ArrayBuffer>("get_capture_png", { id });
+
+export const openEditor = (id: number): Promise<void> => invoke<void>("open_editor", { id });
+
+export const openPin = (id: number): Promise<void> => invoke<void>("open_pin", { id });
+
+export const runOcr = (id: number): Promise<OcrSummary> => invoke<OcrSummary>("run_ocr", { id });
+
+export const copyCapture = (id: number): Promise<void> => invoke<void>("copy_capture", { id });
+
+export const saveCapture = (id: number): Promise<CaptureRecord> =>
+  invoke<CaptureRecord>("save_capture", { id });
+
+/** Registers a flattened editor image and returns its fresh capture id. */
+export const registerEdited = (png: Uint8Array): Promise<number> =>
+  invoke<number>("register_edited", png);
+
+export type SaveMode = "copy" | "save" | "saveAs";
+
+/** Hex-encodes a path so it survives the ASCII-only IPC header channel. */
+export function encodePathHeader(path: string): string {
+  const bytes = new TextEncoder().encode(path);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Sends the flattened PNG as a raw IPC body. Metadata travels in headers because a raw
+ * body cannot carry JSON arguments.
+ */
+export const saveEdited = (
+  id: number,
+  png: Uint8Array,
+  mode: SaveMode,
+  path: string | null = null,
+): Promise<CaptureRecord> => {
+  const headers: Record<string, string> = {
+    "x-capture-id": String(id),
+    "x-save-mode": mode,
+  };
+  if (path !== null) {
+    headers["x-save-path"] = encodePathHeader(path);
+  }
+  return invoke<CaptureRecord>("save_edited", png, { headers });
+};

@@ -16,7 +16,22 @@ export type IconName =
   | "save"
   | "edit"
   | "pin"
-  | "ocr";
+  | "ocr"
+  | "cursor"
+  | "arrow"
+  | "square"
+  | "circle"
+  | "line"
+  | "pen"
+  | "highlighter"
+  | "text"
+  | "step"
+  | "pixelate"
+  | "blur"
+  | "crop"
+  | "undo"
+  | "redo"
+  | "fit";
 
 const wrap = (body: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -48,6 +63,23 @@ export const ICONS: Record<IconName, string> = {
   ocr: wrap(
     '<path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 12h8"/>',
   ),
+  cursor: wrap('<path d="m5 3 14 7.5-6.2 1.9L9.9 19z"/>'),
+  arrow: wrap('<path d="M4 20 20 4"/><path d="M12.5 4H20v7.5"/>'),
+  square: wrap('<rect x="4" y="4" width="16" height="16" rx="2.5"/>'),
+  circle: wrap('<circle cx="12" cy="12" r="8.5"/>'),
+  line: wrap('<path d="M4.5 19.5 19.5 4.5"/>'),
+  pen: wrap('<path d="M4 20h4L20 8a2.8 2.8 0 0 0-4-4L4 16z"/>'),
+  highlighter: wrap('<path d="m9 14-4 4v3h5l3-3"/><path d="M13 4.5 19.5 11 13 17.5 6.5 11z"/>'),
+  text: wrap('<path d="M5 6V4.5h14V6"/><path d="M12 4.5V20"/><path d="M9 20h6"/>'),
+  step: wrap('<circle cx="12" cy="12" r="8.5"/><path d="M11 9.5h1.4V15"/><path d="M10.4 15h3.2"/>'),
+  pixelate: wrap(
+    '<rect x="3.5" y="3.5" width="7" height="7"/><rect x="13.5" y="3.5" width="7" height="7"/><rect x="3.5" y="13.5" width="7" height="7"/><rect x="13.5" y="13.5" width="7" height="7"/>',
+  ),
+  blur: wrap('<circle cx="12" cy="12" r="8.5" stroke-dasharray="2 3"/><circle cx="12" cy="12" r="4"/>'),
+  crop: wrap('<path d="M7 3v14h14"/><path d="M3 7h14v14"/>'),
+  undo: wrap('<path d="M4 9h10a5 5 0 0 1 0 10H8"/><path d="m8 5-4 4 4 4"/>'),
+  redo: wrap('<path d="M20 9H10a5 5 0 0 0 0 10h6"/><path d="m16 5 4 4-4 4"/>'),
+  fit: wrap('<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>'),
 };
 
 /** Brand mark extracted from `assets/brand/icono.svg`, accent-aware. */

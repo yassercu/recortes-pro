@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "editor-window",
+  "description": "Editor de anotaciones: solo añade el diálogo «Guardar como» a los permisos comunes.",
+  "windows": ["editor-*"],
+  "permissions": ["dialog:allow-save"]
+}
