@@ -5,6 +5,24 @@ con audio del sistema o micrófono, todo desde una barra flotante y atajos globa
 
 Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetría.
 
+<p align="center">
+  <img src="docs/preview/hero.png" alt="Barra flotante de Recortes Pro sobre el escritorio" width="100%">
+</p>
+
+## Vista previa
+
+| Selección de región con lupa y color | Editor de anotaciones |
+| --- | --- |
+| ![Selección de región](docs/preview/overlay.png) | ![Editor](docs/preview/editor.png) |
+
+| Ajustes y atajos | Asistente de primer arranque |
+| --- | --- |
+| ![Ajustes](docs/preview/settings.png) | ![Asistente](docs/preview/welcome.png) |
+
+| Miniatura tras capturar | Barra de grabación |
+| --- | --- |
+| ![Miniatura](docs/preview/thumb.png) | ![Grabación](docs/preview/recbar.png) |
+
 ## Características
 
 - **Capturas**: región (overlay con lupa 8×, rejilla de píxeles y color bajo el cursor),

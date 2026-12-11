@@ -12,6 +12,11 @@ body {
   height: 100%;
 }
 
+/* `hidden` must win over component display rules (flex/inline-flex). */
+[hidden] {
+  display: none !important;
+}
+
 body {
   font-family: var(--font-ui);
   font-size: 13px;

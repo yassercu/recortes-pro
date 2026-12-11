@@ -64,6 +64,7 @@
     rgba(9, 16, 13, 0.85);
 }
 
+/* `display: flex` above overrides the `hidden` attribute; keep the overlay off. */
 .thumb-video .icon {
   width: 34px;
   height: 34px;
