@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Recortes Pro</title>
+    <link rel="stylesheet" href="./styles/tokens.css" />
+    <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/toolbar.css" />
+  </head>
+  <body class="toolbar-body">
+    <div class="bar" id="bar" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region data-tooltip="Recortes Pro" aria-hidden="true">
+        <span class="brand-mark" id="brand-mark" data-tauri-drag-region></span>
+      </div>
+
+      <div class="sep" data-tauri-drag-region></div>
+
+      <div class="group" role="group" aria-label="Capturas">
+        <button
+          class="tool"
+          id="btn-region"
+          type="button"
+          data-action="captureRegion"
+          aria-label="Capturar región"
+          data-tooltip="Región"
+        >
+          <span class="icon" data-icon="region"></span>
+        </button>
+        <button
+          class="tool"
+          id="btn-window"
+          type="button"
+          data-action="captureWindow"
+          aria-label="Capturar ventana"
+          data-tooltip="Ventana"
+        >
+          <span class="icon" data-icon="window"></span>
+        </button>
+        <button
+          class="tool"
+          id="btn-fullscreen"
+          type="button"
+          data-action="captureFullscreen"
+          aria-label="Capturar pantalla completa"
+          data-tooltip="Pantalla completa"
+        >
+          <span class="icon" data-icon="fullscreen"></span>
+        </button>
+      </div>
+
+      <div class="sep" data-tauri-drag-region></div>
+
+      <div class="group" role="group" aria-label="Grabación">
+        <button
+          class="tool tool--accent"
+          id="btn-record"
+          type="button"
+          data-action="toggleRecording"
+          aria-label="Iniciar o detener la grabación"
+          data-tooltip="Grabar"
+        >
+          <span class="icon" data-icon="record"></span>
+        </button>
+        <button
+          class="tool tool--chevron"
+          id="btn-audio"
+          type="button"
+          aria-label="Cambiar modo de audio"
+          data-tooltip="Audio: sin audio"
+        >
+          <span class="icon" data-icon="chevron"></span>
+          <span class="audio-dot" aria-hidden="true"></span>
+        </button>
+        <button
+          class="tool tool--delay"
+          id="btn-delay"
+          type="button"
+          aria-label="Cambiar retardo de captura"
+          data-tooltip="Retardo: sin retardo"
+        >
+          <span class="icon" data-icon="clock"></span>
+          <span class="delay-label" id="delay-label">0s</span>
+        </button>
+      </div>
+
+      <div class="sep" data-tauri-drag-region></div>
+
+      <button
+        class="tool"
+        id="btn-settings"
+        type="button"
+        data-action="openSettings"
+        aria-label="Abrir ajustes"
+        data-tooltip="Ajustes"
+      >
+        <span class="icon" data-icon="settings"></span>
+      </button>
+      <button
+        class="tool"
+        id="btn-close"
+        type="button"
+        aria-label="Ocultar la barra"
+        data-tooltip="Ocultar (Esc)"
+      >
+        <span class="icon" data-icon="close"></span>
+      </button>
+    </div>
+
+    <script type="module" src="./toolbar.ts"></script>
+  </body>
+</html>

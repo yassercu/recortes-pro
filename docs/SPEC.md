@@ -1,0 +1,60 @@
+# Recortes Pro — Spec (source of truth for all batches)
+
+Windows-only screenshot + screen recorder. Tauri 2 (Rust backend) + Vite + vanilla TypeScript (strict, no `any`) frontend.
+UI language: Spanish. Code/comments: English.
+
+## Brand
+- Colors: dark `#14201B`, accent lime `#C9F458`, white `#FFFFFF`. Glass dark surfaces (rgba(20,32,27,.85) + backdrop blur), radius 14px, subtle shadows.
+- Assets (copy into repo `assets/brand/`): `C:\Users\yconf\Pictures\previos\files\{icono.ico,icono.svg,logo.svg,logo-fondo-oscuro.svg,icono-1024.png}`.
+- App icons: `npx tauri icon assets/brand/icono-1024.png`.
+- Motion: 150–250ms ease-out transitions, toolbar slide/fade-in, button hover scale 1.05, respects `prefers-reduced-motion`.
+
+## Architecture
+```
+recortes-pro/
+  src-tauri/src/
+    main.rs / lib.rs        app builder, plugin wiring
+    settings.rs             Settings struct (serde) + load/save via tauri-plugin-store
+    shortcuts.rs            register/unregister global hotkeys from Settings
+    tray.rs                 tray icon + menu
+    deeplink.rs             parse recortes://capture?mode=region|window|fullscreen|record
+    capture/{mod,screen,window,region}.rs   xcap still captures
+    output.rs               clipboard + autosave (filename template) + history
+    ocr.rs                  Windows.Media.Ocr
+    record/{mod,video,audio}.rs  windows-capture VideoEncoder + cpal WASAPI loopback/mic
+    browser.rs              detect Chromium browsers, install extension helper
+  src/ (frontend, one HTML entry per window)
+    toolbar.html   floating bar (main window)
+    overlay.html   region selection per monitor (freeze-frame + magnifier + coords)
+    editor.html    annotation editor
+    pin.html       pinned image window
+    settings.html  settings
+    welcome.html   first-run wizard (browser shortcut)
+    styles/        shared tokens.css
+  extension/      Chromium MV3 launcher (manifest.json with fixed "key", sw.js, icons)
+```
+
+## Features (v1)
+1. Floating toolbar (frameless, transparent, always-on-top, skipTaskbar, draggable, ~ 460x64): buttons Región, Ventana, Pantalla completa, Grabar (toggle audio: none / sistema / micrófono / ambos), Retardo (0/3/5/10 s), Ajustes, Cerrar(hide). Esc hides.
+2. Captures: region (freeze-frame overlay per monitor, magnifier 8x with pixel grid, W×H + coordinates, color hex under cursor, Esc cancels, Enter/doubleclick confirms), window (list windows with thumbnails or hover-highlight pick), fullscreen (monitor under cursor or all).
+3. After capture: copy to clipboard (default on) + autosave PNG to folder (default `%USERPROFILE%\Pictures\Recortes Pro`, template `Recorte_{yyyy}-{MM}-{dd}_{HH}{mm}{ss}`), floating thumbnail toast (bottom-right, 5 s) with actions: Editar, Fijar, Copiar, OCR, Abrir carpeta.
+4. Editor: arrow, rectangle, ellipse, line, pen, highlighter, text, numbered step, pixelate/blur, crop, undo/redo, color + stroke width, copy/save.
+5. Pin: frameless always-on-top image window, drag, wheel zoom, opacity, close with Esc/double-click.
+6. OCR: Windows.Media.Ocr → text copied to clipboard + notification; error message if no OCR language pack.
+7. Recording: region/monitor/window to MP4 H.264 (windows-capture VideoEncoder), audio none/system (WASAPI loopback via cpal)/mic/both (mixed), 30/60 fps, small recording control bar (timer, pause?, stop) excluded from capture where possible.
+8. Global hotkeys (configurable, defaults): `Ctrl+Alt+S` show toolbar, `Ctrl+Alt+R` region, `Ctrl+Alt+W` window, `Ctrl+Alt+F` fullscreen, `Ctrl+Alt+V` start/stop recording. Avoid PrintScreen and Win+Shift+S.
+9. Settings: hotkeys (capture key combo UI), save folder, filename template, format PNG/JPG, copy-to-clipboard, show thumbnail, sound, autostart, default audio mode, fps, theme accent; persisted with tauri-plugin-store (`settings.json`).
+10. Tray icon (menu: capture modes, record, settings, quit). Single instance. Autostart optional.
+11. Deep link `recortes://capture?mode=region|window|fullscreen|record|toolbar` via tauri-plugin-deep-link + single-instance (features=["deep-link"]); validate scheme.
+12. First run (`settings.firstRunDone=false`): welcome wizard detects Chrome/Edge/Brave/Opera/Vivaldi; offers to install the launcher extension: copy `extension/` to `%LOCALAPPDATA%\RecortesPro\extension`, open the browser at `chrome://extensions` (edge://extensions, brave://extensions) and show step-by-step guide (Modo desarrollador → Cargar descomprimida, path copied to clipboard); optional checkbox writes `AutoLaunchProtocolsFromOrigins` HKCU policy per browser to avoid the "open app?" prompt.
+
+## Key crates (verify with `cargo add`)
+tauri 2.13 (features tray-icon, image-png), tauri-plugin-{global-shortcut,deep-link,single-instance(deep-link),autostart,clipboard-manager,store,dialog,notification,opener}, xcap 0.10, windows-capture 2.x, cpal, image, chrono, serde, thiserror, windows (Media_Ocr, Graphics_Imaging, Storage_Streams, Globalization, Foundation, Foundation_Collections, Win32_UI_WindowsAndMessaging).
+
+## Build env
+MSVC link.exe is not on PATH: run builds inside VS dev env, e.g.
+`cmd /c '"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" && cargo build'` (from src-tauri).
+Tauri CLI via npm devDependency `@tauri-apps/cli` (`npx tauri ...`).
+
+## Quality rules
+No `unwrap()` in non-test code paths that can fail at runtime → `thiserror` errors mapped to String for commands. No `any` in TS. Small modules. `cargo clippy -- -D warnings`, `cargo test`, `npx tsc --noEmit`, `npm run build` must pass.

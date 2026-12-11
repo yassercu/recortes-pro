@@ -1,0 +1,60 @@
+/* Recortes Pro — brand tokens (SPEC "Brand"). Shared by every window. */
+:root {
+  color-scheme: dark;
+
+  /* Palette */
+  --brand-dark: #14201b;
+  --brand-accent: #c9f458;
+  --brand-white: #ffffff;
+
+  /* Glass surfaces */
+  --glass-bg: rgba(20, 32, 27, 0.85);
+  --glass-bg-strong: rgba(20, 32, 27, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-border-accent: rgba(201, 244, 88, 0.22);
+  --glass-highlight: rgba(255, 255, 255, 0.06);
+  --glass-blur: blur(18px) saturate(1.25);
+
+  /* Text */
+  --text-primary: #f3f7f1;
+  --text-secondary: rgba(243, 247, 241, 0.62);
+  --text-muted: rgba(243, 247, 241, 0.42);
+  --text-inverse: var(--brand-dark);
+
+  /* Shapes */
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --radius-sm: 7px;
+  --radius-pill: 999px;
+
+  /* Elevation */
+  --shadow-bar: 0 12px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-pop: 0 18px 44px rgba(0, 0, 0, 0.48);
+  --shadow-focus: 0 0 0 2px var(--brand-dark), 0 0 0 4px var(--brand-accent);
+
+  /* Motion (150–250ms ease-out, SPEC) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 250ms;
+
+  /* Type */
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 1ms;
+    --motion-base: 1ms;
+    --motion-slow: 1ms;
+  }
+}

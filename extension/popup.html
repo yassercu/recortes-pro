@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Recortes Pro — Lanzador</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <img class="logo" src="icono.svg" alt="" width="36" height="36" />
+      <div class="titles">
+        <h1>Recortes Pro</h1>
+        <p>Capturas y grabación</p>
+      </div>
+    </header>
+
+    <main class="actions" aria-label="Acciones de captura">
+      <a class="action" href="recortes://capture?mode=region" data-mode="region">
+        <span class="action__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8V6a2 2 0 0 1 2-2h2" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v2" />
+            <path d="M20 16v2a2 2 0 0 1-2 2h-2" />
+            <path d="M8 20H6a2 2 0 0 1-2-2v-2" />
+            <path d="M12 10v4M10 12h4" />
+          </svg>
+        </span>
+        <span class="action__label">Región</span>
+        <kbd class="action__key">Alt+Shift+R</kbd>
+      </a>
+
+      <a class="action" href="recortes://capture?mode=window" data-mode="window">
+        <span class="action__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M3 9h18" />
+            <path d="M6.5 6.5h.01M9 6.5h.01" />
+          </svg>
+        </span>
+        <span class="action__label">Ventana</span>
+        <kbd class="action__key">Alt+Shift+W</kbd>
+      </a>
+
+      <a class="action" href="recortes://capture?mode=fullscreen" data-mode="fullscreen">
+        <span class="action__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 4H5a1 1 0 0 0-1 1v4" />
+            <path d="M15 4h4a1 1 0 0 1 1 1v4" />
+            <path d="M20 15v4a1 1 0 0 1-1 1h-4" />
+            <path d="M4 15v4a1 1 0 0 0 1 1h4" />
+          </svg>
+        </span>
+        <span class="action__label">Pantalla completa</span>
+        <kbd class="action__key">Alt+Shift+F</kbd>
+      </a>
+
+      <a class="action action--record" href="recortes://capture?mode=record" data-mode="record">
+        <span class="action__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="8.5" />
+            <circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+        <span class="action__label">Grabar</span>
+        <kbd class="action__key action__key--none">Sin atajo</kbd>
+      </a>
+    </main>
+
+    <footer class="footer">
+      <a class="link" href="#" id="open-shortcuts">Configurar atajos</a>
+      <span class="footer__hint">Ctrl+Shift+Y abre este panel</span>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

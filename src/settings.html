@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Ajustes — Recortes Pro</title>
+    <link rel="stylesheet" href="./styles/tokens.css" />
+    <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/settings.css" />
+  </head>
+  <body class="page settings-body">
+    <header class="settings-header">
+      <span class="brand-mark" id="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>Ajustes</h1>
+        <p>Recortes Pro · Windows</p>
+      </div>
+    </header>
+
+    <main class="settings-main">
+      <section class="card" aria-labelledby="s-hotkeys">
+        <h2 id="s-hotkeys">Atajos globales</h2>
+        <p class="card-hint">Haz clic en un atajo y pulsa la combinación nueva. Esc cancela.</p>
+
+        <div class="row">
+          <span class="row-label">Mostrar barra</span>
+          <button class="hotkey" type="button" data-hotkey-field="hotkeyShowToolbar"></button>
+        </div>
+        <div class="row">
+          <span class="row-label">Capturar región</span>
+          <button class="hotkey" type="button" data-hotkey-field="hotkeyCaptureRegion"></button>
+        </div>
+        <div class="row">
+          <span class="row-label">Capturar ventana</span>
+          <button class="hotkey" type="button" data-hotkey-field="hotkeyCaptureWindow"></button>
+        </div>
+        <div class="row">
+          <span class="row-label">Pantalla completa</span>
+          <button class="hotkey" type="button" data-hotkey-field="hotkeyCaptureFullscreen"></button>
+        </div>
+        <div class="row">
+          <span class="row-label">Grabar / detener</span>
+          <button class="hotkey" type="button" data-hotkey-field="hotkeyToggleRecording"></button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="s-save">
+        <h2 id="s-save">Guardado</h2>
+
+        <div class="row">
+          <span class="row-label">Carpeta de destino</span>
+          <span class="field">
+            <input type="text" id="saveFolder" spellcheck="false" aria-label="Carpeta de destino" />
+            <button class="btn btn-small" type="button" id="btn-folder">
+              <span class="icon" data-icon="folder"></span>Elegir
+            </button>
+          </span>
+        </div>
+
+        <div class="row">
+          <span class="row-label">
+            Plantilla de nombre
+            <small>{yyyy} {MM} {dd} {HH} {mm} {ss}</small>
+          </span>
+          <span class="field">
+            <input type="text" id="filenameTemplate" spellcheck="false" aria-label="Plantilla de nombre" />
+          </span>
+        </div>
+
+        <div class="row">
+          <span class="row-label">Formato de imagen</span>
+          <span class="segmented" role="radiogroup" aria-label="Formato de imagen">
+            <label><input type="radio" name="imageFormat" value="png" /><span>PNG</span></label>
+            <label><input type="radio" name="imageFormat" value="jpg" /><span>JPG</span></label>
+          </span>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="s-capture">
+        <h2 id="s-capture">Capturas</h2>
+
+        <div class="row">
+          <span class="row-label">Copiar al portapapeles<small>Al terminar cada captura</small></span>
+          <label class="switch"><input type="checkbox" id="copyToClipboard" aria-label="Copiar al portapapeles" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <span class="row-label">Mostrar miniatura<small>Vista previa flotante 5 s</small></span>
+          <label class="switch"><input type="checkbox" id="showThumbnail" aria-label="Mostrar miniatura" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <span class="row-label">Sonido de captura</span>
+          <label class="switch"><input type="checkbox" id="playSound" aria-label="Sonido de captura" /><span class="track"></span></label>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="s-record">
+        <h2 id="s-record">Grabación</h2>
+
+        <div class="row">
+          <span class="row-label">Audio por defecto</span>
+          <select id="defaultAudioMode" aria-label="Audio por defecto">
+            <option value="none">Sin audio</option>
+            <option value="system">Sistema</option>
+            <option value="microphone">Micrófono</option>
+            <option value="both">Sistema + micrófono</option>
+          </select>
+        </div>
+
+        <div class="row">
+          <span class="row-label">Fotogramas por segundo</span>
+          <span class="segmented" role="radiogroup" aria-label="Fotogramas por segundo">
+            <label><input type="radio" name="fps" value="30" /><span>30 fps</span></label>
+            <label><input type="radio" name="fps" value="60" /><span>60 fps</span></label>
+          </span>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="s-system">
+        <h2 id="s-system">Sistema</h2>
+
+        <div class="row">
+          <span class="row-label">Iniciar con Windows<small>Arranca minimizado en la bandeja</small></span>
+          <label class="switch"><input type="checkbox" id="autostart" aria-label="Iniciar con Windows" /><span class="track"></span></label>
+        </div>
+
+        <div class="row">
+          <span class="row-label">Color de acento<small>Se aplica a la barra y al editor</small></span>
+          <span class="field">
+            <button class="btn btn-small" type="button" id="btn-accent-reset">Restablecer</button>
+            <input class="colour-input" type="color" id="accentColor" aria-label="Color de acento" />
+          </span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="settings-footer">
+      <p class="status" id="status" role="status"></p>
+      <button class="btn btn-ghost" type="button" id="btn-reload">Descartar</button>
+      <button class="btn btn-primary" type="button" id="btn-save">
+        <span class="icon" data-icon="check"></span>Guardar
+      </button>
+    </footer>
+
+    <script type="module" src="./settings.ts"></script>
+  </body>
+</html>

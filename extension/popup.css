@@ -1,0 +1,229 @@
+:root {
+  --bg: #14201b;
+  --bg-deep: #0f1915;
+  --accent: #c9f458;
+  --text: #ffffff;
+  --muted: rgba(255, 255, 255, 0.6);
+  --line: rgba(201, 244, 88, 0.16);
+  --surface: rgba(255, 255, 255, 0.04);
+  --radius: 14px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  width: 320px;
+  padding: 14px;
+  color: var(--text);
+  font: 13px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(120% 90% at 15% 0%, rgba(201, 244, 88, 0.1), transparent 55%),
+    linear-gradient(160deg, rgba(20, 32, 27, 0.98), rgba(15, 25, 21, 0.96));
+  backdrop-filter: blur(18px) saturate(140%);
+  border-radius: var(--radius);
+  animation: popup-in 180ms var(--ease) both;
+}
+
+/* ---------- header ---------- */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px 12px;
+}
+
+.logo {
+  flex: none;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(201, 244, 88, 0.16);
+}
+
+.titles h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+  line-height: 1.2;
+}
+
+.titles p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---------- actions ---------- */
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 88px;
+  padding: 11px 12px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius);
+  transition:
+    transform 180ms var(--ease),
+    border-color 180ms var(--ease),
+    background-color 180ms var(--ease),
+    box-shadow 180ms var(--ease);
+  animation: tile-in 220ms var(--ease) both;
+}
+
+.action:nth-child(1) {
+  animation-delay: 20ms;
+}
+.action:nth-child(2) {
+  animation-delay: 50ms;
+}
+.action:nth-child(3) {
+  animation-delay: 80ms;
+}
+.action:nth-child(4) {
+  animation-delay: 110ms;
+}
+
+.action:hover {
+  transform: translateY(-1px) scale(1.02);
+  background: rgba(201, 244, 88, 0.07);
+  border-color: var(--line);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.action:active {
+  transform: scale(0.98);
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.action__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--accent);
+  background: rgba(201, 244, 88, 0.1);
+  border-radius: 9px;
+}
+
+.action__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.action__label {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.action__key {
+  margin-top: auto;
+  padding: 0;
+  font: 10px/1.2 "Cascadia Mono", Consolas, monospace;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  letter-spacing: 0.1px;
+}
+
+.action__key--none {
+  opacity: 0.55;
+}
+
+.action--record .action__icon {
+  background: rgba(201, 244, 88, 0.16);
+}
+
+/* ---------- footer ---------- */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 2px 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  margin-top: 12px;
+}
+
+.link {
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.footer__hint {
+  font-size: 10px;
+  color: var(--muted);
+  text-align: right;
+}
+
+/* ---------- motion ---------- */
+@keyframes popup-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  .action {
+    animation: none;
+  }
+
+  .action {
+    transition: none;
+  }
+
+  .action:hover,
+  .action:active {
+    transform: none;
+  }
+}

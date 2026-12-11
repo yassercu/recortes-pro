@@ -1,0 +1,36 @@
+[package]
+name = "recortes-pro"
+version = "0.1.0"
+description = "Recortes Pro — capturas y grabación de pantalla"
+authors = ["ISLA360"]
+edition = "2021"
+rust-version = "1.90"
+
+[lib]
+name = "recortes_pro_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.5", features = [] }
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = "2.7"
+tauri-plugin-clipboard-manager = "2.5"
+tauri-plugin-deep-link = "2.6"
+tauri-plugin-dialog = "2.9"
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-notification = "2.8"
+tauri-plugin-opener = "2.7"
+tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
+tauri-plugin-store = "2.5"
+thiserror = "2.0"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

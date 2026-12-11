@@ -1,0 +1,130 @@
+//! Recortes Pro — application shell.
+//!
+//! Batch 1 wiring: toolbar window, settings, tray, global shortcuts and deep links.
+//! Captures, recording and the editor are intentionally stubbed.
+
+mod actions;
+mod deeplink;
+mod settings;
+mod shortcuts;
+mod tray;
+
+use tauri::AppHandle;
+use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_global_shortcut::ShortcutState;
+
+/// Enables or disables launch-at-login to match the persisted setting.
+pub fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    use tauri_plugin_autostart::ManagerExt;
+
+    let manager = app.autolaunch();
+    let current = manager.is_enabled().map_err(|err| err.to_string())?;
+    if current == enabled {
+        return Ok(());
+    }
+    if enabled {
+        manager.enable()
+    } else {
+        manager.disable()
+    }
+    .map_err(|err| err.to_string())
+}
+
+/// Parses and dispatches a `recortes://` URL, logging every failure.
+pub fn handle_deeplink(app: &AppHandle, raw: &str) {
+    match deeplink::parse_deeplink(raw) {
+        Ok(action) => {
+            if let Err(err) = actions::dispatch(app, action) {
+                eprintln!("[deeplink] no se pudo ejecutar {action:?}: {err}");
+            }
+        }
+        Err(err) => eprintln!("[deeplink] enlace inválido {raw:?}: {err}"),
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        // Single instance must be the first plugin: it owns argv forwarding.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let mut forwarded = false;
+            for arg in argv.iter().skip(1) {
+                if arg.to_ascii_lowercase().starts_with(deeplink::SCHEME) {
+                    forwarded = true;
+                    handle_deeplink(app, arg);
+                }
+            }
+            if !forwarded {
+                let _ = actions::show_toolbar(app);
+            }
+        }))
+        .plugin(tauri_plugin_store::Builder::new().build())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        if let Some(action) = shortcuts::lookup(app, shortcut) {
+                            if let Err(err) = actions::dispatch(app, action) {
+                                eprintln!("[shortcuts] {err}");
+                            }
+                        }
+                    }
+                })
+                .build(),
+        )
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(shortcuts::HotkeyState::default())
+        .invoke_handler(tauri::generate_handler![
+            settings::get_settings,
+            settings::save_settings,
+            actions::run_action,
+            actions::hide_toolbar_cmd,
+            actions::toggle_toolbar_cmd,
+            actions::quit_app,
+        ])
+        .setup(|app| {
+            let handle = app.handle().clone();
+
+            let current = settings::load(&handle)?;
+            if let Err(err) = apply_autostart(&handle, current.autostart) {
+                eprintln!("[autostart] {err}");
+            }
+            if let Err(err) = shortcuts::register_all(&handle, &current) {
+                eprintln!("[shortcuts] {err}");
+            }
+            tray::create(&handle)?;
+            actions::show_toolbar(&handle)?;
+
+            #[cfg(desktop)]
+            if let Err(err) = app.deep_link().register(deeplink::SCHEME) {
+                eprintln!("[deeplink] no se pudo registrar el esquema: {err}");
+            }
+
+            let dl_handle = handle.clone();
+            app.deep_link().on_open_url(move |event| {
+                for url in event.urls() {
+                    handle_deeplink(&dl_handle, url.as_str());
+                }
+            });
+
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("error al iniciar Recortes Pro");
+}

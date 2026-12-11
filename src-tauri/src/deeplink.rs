@@ -1,0 +1,151 @@
+//! Pure `recortes://` deep-link parser.
+//!
+//! Supported shape: `recortes://capture?mode=region|window|fullscreen|record|toolbar|settings`.
+//! A missing `mode` falls back to `toolbar`, which is what the OS produces when the
+//! protocol is opened without arguments.
+
+use crate::actions::Action;
+
+pub const SCHEME: &str = "recortes";
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum DeepLinkError {
+    #[error("enlace vacío")]
+    Empty,
+    #[error("esquema no soportado: {0}")]
+    WrongScheme(String),
+    #[error("acción desconocida: {0}")]
+    UnknownAction(String),
+    #[error("modo desconocido: {0}")]
+    UnknownMode(String),
+}
+
+/// Parses a deep link into the action it requests.
+pub fn parse_deeplink(input: &str) -> Result<Action, DeepLinkError> {
+    let raw = input.trim();
+    if raw.is_empty() {
+        return Err(DeepLinkError::Empty);
+    }
+    // Fragments are not meaningful for app actions.
+    let raw = raw.split('#').next().unwrap_or(raw);
+
+    let rest = strip_scheme(raw).ok_or_else(|| DeepLinkError::WrongScheme(scheme_of(raw)))?;
+    let (path, query) = match rest.split_once('?') {
+        Some((path, query)) => (path, query),
+        None => (rest, ""),
+    };
+
+    let host = path.trim_matches('/').split('/').next().unwrap_or("");
+    let host = if host.is_empty() { "capture" } else { host };
+
+    if !host.eq_ignore_ascii_case("capture") {
+        return Err(DeepLinkError::UnknownAction(host.to_string()));
+    }
+
+    let mode = query_param(query, "mode").unwrap_or("toolbar");
+    Action::from_mode(mode).ok_or_else(|| DeepLinkError::UnknownMode(mode.to_string()))
+}
+
+fn strip_scheme(raw: &str) -> Option<&str> {
+    let lower = raw.to_ascii_lowercase();
+    if lower.starts_with("recortes://") {
+        Some(&raw["recortes://".len()..])
+    } else if lower.starts_with("recortes:") {
+        Some(&raw["recortes:".len()..])
+    } else {
+        None
+    }
+}
+
+fn scheme_of(raw: &str) -> String {
+    raw.split_once(':').map_or_else(|| raw.to_string(), |(scheme, _)| scheme.to_string())
+}
+
+fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
+    query.split('&').find_map(|pair| {
+        let (name, value) = pair.split_once('=')?;
+        if name.eq_ignore_ascii_case(key) && !value.is_empty() {
+            Some(value)
+        } else {
+            None
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_every_mode() {
+        let cases = [
+            ("recortes://capture?mode=region", Action::CaptureRegion),
+            ("recortes://capture?mode=window", Action::CaptureWindow),
+            ("recortes://capture?mode=fullscreen", Action::CaptureFullscreen),
+            ("recortes://capture?mode=record", Action::ToggleRecording),
+            ("recortes://capture?mode=toolbar", Action::ShowToolbar),
+            ("recortes://capture?mode=settings", Action::OpenSettings),
+        ];
+        for (url, expected) in cases {
+            assert_eq!(parse_deeplink(url), Ok(expected), "url: {url}");
+        }
+    }
+
+    #[test]
+    fn accepts_extra_params_and_trailing_slash() {
+        assert_eq!(
+            parse_deeplink("recortes://capture/?foo=1&mode=window&bar=2"),
+            Ok(Action::CaptureWindow)
+        );
+    }
+
+    #[test]
+    fn mode_is_case_insensitive() {
+        assert_eq!(parse_deeplink("recortes://capture?mode=REGION"), Ok(Action::CaptureRegion));
+    }
+
+    #[test]
+    fn missing_mode_defaults_to_toolbar() {
+        assert_eq!(parse_deeplink("recortes://capture"), Ok(Action::ShowToolbar));
+        assert_eq!(parse_deeplink("recortes://"), Ok(Action::ShowToolbar));
+    }
+
+    #[test]
+    fn tolerates_omitted_slashes() {
+        assert_eq!(parse_deeplink("recortes:capture?mode=fullscreen"), Ok(Action::CaptureFullscreen));
+    }
+
+    #[test]
+    fn rejects_foreign_scheme() {
+        assert_eq!(
+            parse_deeplink("https://capture?mode=region"),
+            Err(DeepLinkError::WrongScheme("https".into()))
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_action() {
+        assert_eq!(
+            parse_deeplink("recortes://editor?mode=region"),
+            Err(DeepLinkError::UnknownAction("editor".into()))
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_mode() {
+        assert_eq!(
+            parse_deeplink("recortes://capture?mode=gif"),
+            Err(DeepLinkError::UnknownMode("gif".into()))
+        );
+    }
+
+    #[test]
+    fn ignores_fragment() {
+        assert_eq!(parse_deeplink("recortes://capture?mode=region#top"), Ok(Action::CaptureRegion));
+    }
+
+    #[test]
+    fn rejects_empty_input() {
+        assert_eq!(parse_deeplink("   "), Err(DeepLinkError::Empty));
+    }
+}

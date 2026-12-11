@@ -1,0 +1,82 @@
+//! System tray icon and menu (SPEC §10).
+
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::AppHandle;
+
+use crate::actions::{self, Action};
+
+pub fn create(app: &AppHandle) -> tauri::Result<()> {
+    let region = MenuItem::with_id(app, "capture-region", "Capturar región", true, None::<&str>)?;
+    let window = MenuItem::with_id(app, "capture-window", "Capturar ventana", true, None::<&str>)?;
+    let fullscreen =
+        MenuItem::with_id(app, "capture-fullscreen", "Pantalla completa", true, None::<&str>)?;
+    let record =
+        MenuItem::with_id(app, "toggle-recording", "Grabar / detener", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "open-settings", "Ajustes…", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
+    let separator_top = PredefinedMenuItem::separator(app)?;
+    let separator_mid = PredefinedMenuItem::separator(app)?;
+    let separator_bottom = PredefinedMenuItem::separator(app)?;
+
+    let menu = Menu::with_items(
+        app,
+        &[
+            &region,
+            &window,
+            &fullscreen,
+            &separator_top,
+            &record,
+            &separator_mid,
+            &settings,
+            &separator_bottom,
+            &quit,
+        ],
+    )?;
+
+    let mut builder = TrayIconBuilder::with_id("recortes-tray")
+        .tooltip("Recortes Pro")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == "quit" {
+                app.exit(0);
+                return;
+            }
+            if let Some(action) = action_for(event.id().as_ref()) {
+                if let Err(err) = actions::dispatch(app, action) {
+                    eprintln!("[tray] {err}");
+                }
+            }
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                if let Err(err) = actions::toggle_toolbar(tray.app_handle()) {
+                    eprintln!("[tray] {err}");
+                }
+            }
+        });
+
+    if let Some(icon) = app.default_window_icon().cloned() {
+        builder = builder.icon(icon);
+    }
+
+    builder.build(app)?;
+    Ok(())
+}
+
+fn action_for(id: &str) -> Option<Action> {
+    match id {
+        "capture-region" => Some(Action::CaptureRegion),
+        "capture-window" => Some(Action::CaptureWindow),
+        "capture-fullscreen" => Some(Action::CaptureFullscreen),
+        "toggle-recording" => Some(Action::ToggleRecording),
+        "open-settings" => Some(Action::OpenSettings),
+        _ => None,
+    }
+}
