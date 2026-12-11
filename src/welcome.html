@@ -7,12 +7,116 @@
     <title>Bienvenido — Recortes Pro</title>
     <link rel="stylesheet" href="./styles/tokens.css" />
     <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/welcome.css" />
   </head>
-  <body class="page">
-    <div class="placeholder">
-      <span class="chip">Lote 4</span>
-      <h1>Primeros pasos</h1>
-      <p>Asistente para instalar la extensión del navegador y activar el protocolo. Pendiente de implementar.</p>
+  <body class="wizard-body">
+    <div class="wizard">
+      <header class="wizard-bar" data-tauri-drag-region>
+        <span class="brand-mark" id="brand-mark" aria-hidden="true"></span>
+        <span class="wizard-title" data-tauri-drag-region>Recortes Pro</span>
+        <span class="wizard-progress" id="step-label">Paso 1 de 3</span>
+        <button class="icon-btn" type="button" id="btn-close" aria-label="Cerrar el asistente">
+          <span class="icon" data-icon="close"></span>
+        </button>
+      </header>
+
+      <main class="wizard-main">
+        <!-- Paso 1 — bienvenida + atajo principal -->
+        <section class="step" data-step="1" aria-labelledby="step1-title">
+          <img class="wizard-logo" id="wizard-logo" alt="Recortes Pro" />
+          <h1 id="step1-title">Captura, anota y graba sin soltar el teclado</h1>
+          <p class="lead">
+            Recortes Pro vive en la bandeja del sistema. Pulsa el atajo principal en cualquier
+            momento para mostrar la barra flotante.
+          </p>
+
+          <div class="hotkey-row">
+            <div class="hotkey-copy">
+              <strong>Mostrar la barra</strong>
+              <small>Haz clic en el atajo y pulsa la combinación nueva. Esc cancela.</small>
+            </div>
+            <button class="hotkey" type="button" id="hotkey-toolbar">Ctrl+Alt+S</button>
+          </div>
+          <p class="inline-status" id="hotkey-status" role="status"></p>
+        </section>
+
+        <!-- Paso 2 — integración con navegadores -->
+        <section class="step" data-step="2" aria-labelledby="step2-title">
+          <h1 id="step2-title">Tu navegador, a un clic</h1>
+          <p class="lead">
+            Instala el lanzador para capturar desde el navegador. La ruta de la carpeta se copia al
+            portapapeles automáticamente.
+          </p>
+
+          <div class="browser-list" id="browser-list" role="list"></div>
+          <p class="empty" id="browser-empty" hidden>
+            No se detectó ningún navegador Chromium. Puedes instalar la extensión a mano: el
+            README del proyecto explica cómo.
+          </p>
+          <div class="install-row">
+            <button class="btn btn-primary btn-small" type="button" id="btn-install">
+              <span class="icon" data-icon="browser"></span>Agregar acceso directo
+            </button>
+            <span class="install-hint">Marca los navegadores y pulsa el botón.</span>
+          </div>
+          <p class="inline-status" id="browser-status" role="status"></p>
+
+          <div class="guide" id="guide" hidden>
+            <div class="guide-head">
+              <strong>Termina en el navegador</strong>
+              <button class="btn btn-small" type="button" id="btn-copy-path">
+                <span class="icon" data-icon="copy"></span>Copiar ruta
+              </button>
+            </div>
+            <ol class="guide-steps">
+              <li><span class="guide-num">1</span>Activa <b>Modo de desarrollador</b> arriba a la derecha.</li>
+              <li><span class="guide-num">2</span>Pulsa <b>Cargar descomprimida</b>.</li>
+              <li><span class="guide-num">3</span>Pega la ruta copiada: <code id="extension-path">—</code></li>
+            </ol>
+            <p class="guide-note" id="policy-note" hidden>
+              La política «administrado por la organización» es solo local: se guarda en
+              <code>HKCU\Software\Policies</code> y puedes quitarla desde este mismo paso.
+            </p>
+          </div>
+        </section>
+
+        <!-- Paso 3 — listo -->
+        <section class="step" data-step="3" aria-labelledby="step3-title">
+          <span class="done-badge"><span class="icon" data-icon="check"></span></span>
+          <h1 id="step3-title">Todo listo</h1>
+          <p class="lead">
+            Usa los atajos de la extensión dentro del navegador y el atajo global desde el
+            escritorio. Puedes volver a este asistente desde Ajustes.
+          </p>
+
+          <ul class="tips">
+            <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd><span>Capturar región</span></li>
+            <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd><span>Capturar ventana</span></li>
+            <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd><span>Pantalla completa</span></li>
+            <li><kbd>Esc</kbd><span>Cancelar una selección</span></li>
+          </ul>
+          <p class="guide-note">
+            En el navegador los atajos se cambian en <code>chrome://extensions/shortcuts</code>.
+          </p>
+        </section>
+      </main>
+
+      <footer class="wizard-footer">
+        <div class="dots" id="dots" aria-hidden="true">
+          <span class="dot is-active"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+        </div>
+        <div class="footer-actions">
+          <button class="btn btn-ghost" type="button" id="btn-skip">Omitir</button>
+          <button class="btn btn-ghost" type="button" id="btn-back" hidden>Anterior</button>
+          <button class="btn btn-primary" type="button" id="btn-next">
+            Siguiente<span class="icon" data-icon="chevron"></span>
+          </button>
+        </div>
+      </footer>
     </div>
+
+    <script type="module" src="./welcome.ts"></script>
   </body>
 </html>

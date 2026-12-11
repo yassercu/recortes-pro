@@ -5,6 +5,7 @@
 
 mod actions;
 mod annotate;
+mod browser;
 mod capture;
 mod deeplink;
 mod handoff;
@@ -93,6 +94,7 @@ pub fn run() {
         .manage(output::OutputState::default())
         .manage(handoff::HandoffState::default())
         .manage(record::RecordingState::default())
+        .manage(actions::WelcomeState::default())
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
             settings::save_settings,
@@ -100,6 +102,11 @@ pub fn run() {
             actions::hide_toolbar_cmd,
             actions::toggle_toolbar_cmd,
             actions::quit_app,
+            actions::open_welcome_cmd,
+            actions::welcome_take_step,
+            browser::list_browsers,
+            browser::install_extension,
+            browser::set_protocol_policy,
             capture::overlay_ready,
             capture::get_overlay_info,
             capture::get_overlay_frame,
@@ -144,6 +151,12 @@ pub fn run() {
             }
             tray::create(&handle)?;
             actions::show_toolbar(&handle)?;
+            // First launch: the wizard explains the hotkey and the browser launcher.
+            if !current.first_run_done {
+                if let Err(err) = actions::open_welcome(&handle, Some(1)) {
+                    eprintln!("[welcome] {err}");
+                }
+            }
             // The toolbar must not appear inside its own recordings.
             if let Some(window) = handle.get_webview_window("main") {
                 winutil::exclude_from_capture(&window);

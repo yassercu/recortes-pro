@@ -44,6 +44,7 @@ windows = { version = "0.62", features = [
 ] }
 windows-capture = "2.0.1"
 wasapi = "0.28.0"
+winreg = "0.56.0"
 
 [profile.release]
 codegen-units = 1

@@ -17,3 +17,4 @@ Thumbs.db
 # Entorno
 .env
 .env.*
+.ai/SESSION.lock

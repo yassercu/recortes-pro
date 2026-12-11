@@ -248,3 +248,39 @@ export const playRecording = (path: string): Promise<void> =>
 
 export const revealRecording = (path: string): Promise<void> =>
   invoke<void>("reveal_recording", { path });
+
+/* --- Browser integration and first-run wizard (batch 5) ----------------- */
+
+/** Mirrors `browser::BrowserInfo`. */
+export interface BrowserInfo {
+  id: string;
+  name: string;
+  exePath: string;
+  extensionsUrl: string;
+  policyPath: string | null;
+  policySupported: boolean;
+}
+
+export interface InstallResult {
+  browserId: string;
+  extensionPath: string;
+  version: string;
+  copied: boolean;
+}
+
+export const listBrowsers = (): Promise<BrowserInfo[]> => invoke<BrowserInfo[]>("list_browsers");
+
+export const installExtension = (browserId: string): Promise<InstallResult> =>
+  invoke<InstallResult>("install_extension", { browserId });
+
+export const setProtocolPolicy = (browserId: string, enabled: boolean): Promise<void> =>
+  invoke<void>("set_protocol_policy", { browserId, enabled });
+
+/** `step` 1 = bienvenida, 2 = integración con navegadores. */
+export const openWelcome = (step: number | null = null): Promise<void> =>
+  invoke<void>("open_welcome_cmd", { step });
+
+/** Step requested before the wizard loaded, if any. */
+export const welcomeTakeStep = (): Promise<number | null> =>
+  invoke<number | null>("welcome_take_step");
+

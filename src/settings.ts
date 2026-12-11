@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { getSettings, saveSettings, type AudioMode, type ImageFormat, type Settings } from "./lib/api";
+import { getSettings, openWelcome, saveSettings, type AudioMode, type ImageFormat, type Settings } from "./lib/api";
 import { hotkeyFromEvent, isPlausibleHotkey } from "./lib/hotkey";
 import { LOGO_MARK, mountIcons } from "./lib/icons";
 
@@ -242,6 +242,12 @@ function wire(): void {
   byId<HTMLButtonElement>("btn-accent-reset").addEventListener("click", () => {
     input("accentColor").value = FALLBACK_ACCENT;
     previewAccent(FALLBACK_ACCENT);
+  });
+  byId<HTMLButtonElement>("btn-welcome").addEventListener("click", () => {
+    openWelcome(2).catch((error: unknown) => {
+      setStatus("No se pudo abrir el asistente de navegadores.", "error");
+      console.error("[settings] asistente", error);
+    });
   });
   input("accentColor").addEventListener("input", (event) => {
     const target = event.target;

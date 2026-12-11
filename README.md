@@ -1,0 +1,134 @@
+# Recortes Pro
+
+Aplicación de escritorio para Windows que captura pantalla, anota, fija imágenes y graba vídeo
+con audio del sistema o micrófono, todo desde una barra flotante y atajos globales.
+
+Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetría.
+
+## Características
+
+- **Capturas**: región (overlay con lupa 8×, rejilla de píxeles y color bajo el cursor),
+  ventana y pantalla completa (monitor bajo el cursor o todos unidos).
+- **Salida**: copia al portapapeles y autoguardado PNG/JPG en `%USERPROFILE%\Pictures\Recortes Pro`
+  con plantilla de nombre configurable, más miniatura flotante 5 s con acciones.
+- **Editor de anotaciones**: flecha, rectángulo, elipse, línea, lápiz, resaltador, texto, pasos
+  numerados, pixelado/desenfoque, recorte, deshacer/rehacer, color y grosor.
+- **Fijar en pantalla**: ventana sin bordes siempre visible, arrastrable, zoom con rueda.
+- **OCR**: `Windows.Media.Ocr` sobre la última captura, texto al portapapeles.
+- **Grabación**: MP4 H.264 de región, ventana o monitor; audio sin sonido, sistema (WASAPI
+  loopback), micrófono o ambos; 30/60 fps; barra de control con pausa y parada.
+- **Bandeja del sistema** con menú de capturas, grabación, ajustes, integración con navegador y salida.
+- **Enlaces profundos** `recortes://capture?mode=region|window|fullscreen|record|toolbar|settings`.
+- **Asistente de primer arranque**: atajo principal, detección de navegadores Chromium e
+  instalación guiada del lanzador (extensión MV3).
+
+## Atajos globales
+
+| Acción                    | Atajo por defecto |
+| ------------------------- | ----------------- |
+| Mostrar la barra          | `Ctrl+Alt+S`      |
+| Capturar región           | `Ctrl+Alt+R`      |
+| Capturar ventana          | `Ctrl+Alt+W`      |
+| Pantalla completa         | `Ctrl+Alt+F`      |
+| Grabar / detener          | `Ctrl+Alt+V`      |
+| Ocultar la barra          | `Esc`             |
+
+Todos se pueden cambiar en **Ajustes → Atajos globales** (haz clic en el atajo y pulsa la
+combinación). Dentro del navegador, la extensión sugiere `Alt+Shift+R/W/F` y `Ctrl+Shift+Y`;
+se reasignan en `chrome://extensions/shortcuts`.
+
+## Extensión de navegador
+
+El lanzador vive en `extension/` (Manifest V3) y abre `recortes://` desde el popup. Su ID es fijo
+(`ahnlnofohkmhbiifnhebkipdknmpoban`) porque `manifest.json` incluye una `key` pública.
+
+1. **Asistente** (recomendado): al primer arranque, o desde **Ajustes → Integración con navegadores**
+   o la bandeja (**Integrar con navegador…**), elige el navegador y pulsa *Agregar acceso directo*.
+   Recortes Pro copia la carpeta a `%LOCALAPPDATA%\RecortesPro\extension`, abre la página de
+   extensiones y deja la ruta en el portapapeles.
+2. En el navegador: activa **Modo de desarrollador**, pulsa **Cargar descomprimida** y elige la
+   ruta copiada.
+3. Opcional: marca **Sin aviso** en el asistente para que Chromium no pregunte «¿Abrir Recortes
+   Pro?». Se escribe la política `AutoLaunchProtocolsFromOrigins` en
+   `HKCU\Software\Policies\{Google\Chrome|Microsoft\Edge|BraveSoftware\Brave|Chromium}`. Chrome
+   la mostrará como *administrado por la organización*; Vivaldi y Opera no admiten políticas y
+   mantienen el aviso del sistema.
+
+Detalles y resolución de problemas: [`extension/README.md`](extension/README.md).
+
+## Requisitos
+
+- Windows 10 2004+ / Windows 11 (x64).
+- Node.js 20+ y Rust 1.90+.
+- Visual Studio Build Tools 2022 con la carga **Desarrollo para el escritorio con C++**
+  (`link.exe` no está en el PATH por defecto).
+
+## Compilar y ejecutar
+
+`link.exe` no está en el PATH: ejecuta los comandos de Cargo y Tauri dentro del entorno de
+Visual Studio.
+
+```powershell
+# desarrollo
+npm install
+cmd /c '"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" && npx tauri dev'
+
+# instalador NSIS (target\release\bundle\nsis)
+cmd /c '"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" && npx tauri build'
+```
+
+Comprobaciones:
+
+```powershell
+cmd /c '"C:\...\vcvars64.bat" && cargo clippy --all-targets -- -D warnings'
+cmd /c '"C:\...\vcvars64.bat" && cargo test'
+npx tsc --noEmit
+npm test
+npm run build
+```
+
+El perfil `release` usa `lto = true`, `codegen-units = 1`, `opt-level = "s"` y `strip = true`.
+El instalador NSIS es por usuario (`currentUser`), en español, e instala WebView2 con el
+bootstrapper si falta.
+
+## Estructura
+
+```
+recortes-pro/
+  src-tauri/
+    src/
+      lib.rs            builder de Tauri, plugins, comandos, primer arranque
+      settings.rs       Settings (serde) + load/save con tauri-plugin-store
+      shortcuts.rs      registro de atajos globales desde Settings
+      tray.rs           icono y menú de bandeja
+      deeplink.rs       parser de recortes://
+      actions.rs        despacho central de acciones y ventanas (toolbar, ajustes, asistente)
+      browser.rs        detección de navegadores, extensión y políticas de protocolo
+      capture/          capturas xcap (pantalla, ventana, región)
+      output.rs         portapapeles, autoguardado, historial y miniatura
+      annotate.rs       editor y fijado
+      ocr.rs            Windows.Media.Ocr
+      record/           grabación de vídeo (windows-capture) y audio (WASAPI)
+    capabilities/       permisos por ventana
+    tauri.conf.json     producto, recursos y bundle NSIS
+  src/                  frontend (una entrada HTML por ventana)
+    toolbar.html        barra flotante principal
+    overlay.html        selección de región
+    editor.html         editor de anotaciones
+    pin.html            imagen fijada
+    thumb.html          miniatura flotante
+    recbar.html         barra de control de grabación
+    settings.html       ajustes
+    welcome.html        asistente de primer arranque
+    lib/                API tipada, iconos, utilidades de atajos
+    styles/             tokens de marca y estilos por ventana
+  extension/            lanzador MV3 (manifest con `key` fija)
+  assets/brand/         iconos y logotipos de origen
+  docs/SPEC.md          especificación de referencia
+```
+
+## Estado
+
+Implementados los lotes 1–5 (base, capturas, edición/OCR, grabación y asistente+empaquetado).
+Pendiente: QA manual de la GUI en Windows 11, firma de código del instalador y publicación de la
+extensión en Chrome Web Store.

@@ -20,6 +20,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let record =
         MenuItem::with_id(app, "toggle-recording", "Iniciar grabación", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "open-settings", "Ajustes…", true, None::<&str>)?;
+    let browsers =
+        MenuItem::with_id(app, "open-welcome", "Integrar con navegador…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
     let separator_top = PredefinedMenuItem::separator(app)?;
     let separator_mid = PredefinedMenuItem::separator(app)?;
@@ -35,6 +37,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &record,
             &separator_mid,
             &settings,
+            &browsers,
             &separator_bottom,
             &quit,
         ],
@@ -47,6 +50,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| {
             if event.id().as_ref() == "quit" {
                 app.exit(0);
+                return;
+            }
+            if event.id().as_ref() == "open-welcome" {
+                if let Err(err) = actions::open_welcome(app, Some(2)) {
+                    eprintln!("[tray] {err}");
+                }
                 return;
             }
             if let Some(action) = action_for(event.id().as_ref()) {

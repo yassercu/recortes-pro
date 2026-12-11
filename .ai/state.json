@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "project": "recortes-pro",
+  "phase": "sin definir (rellenar en .ai/STATE.md)",
+  "branch": "main",
+  "lastCommit": "775b37f",
+  "lastHarness": "bootstrap",
+  "updatedAt": "2026-12-11T17:40:12Z",
+  "nextStep": "Rellenar .ai/STATE.md con el estado real y el siguiente paso",
+  "blockers": [],
+  "inFlight": [],
+  "verify": []
+}
