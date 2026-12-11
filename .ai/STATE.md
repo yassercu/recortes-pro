@@ -1,4 +1,4 @@
-<!-- lastCommit: 05f17ec | lastHarness: opencode | updatedAt: 2026-12-11T18:34:30.123Z -->
+<!-- lastCommit: ddbbbcf | lastHarness: opencode | updatedAt: 2026-12-11T19:51:02.233Z -->
 
 # Estado — recortes-pro
 
@@ -7,28 +7,24 @@ App de escritorio Windows (Tauri 2 + Rust + Vite/TS) para capturar pantalla, ano
 hacer OCR y grabar MP4 con audio, con barra flotante, bandeja y atajos globales.
 
 ## Fase
-Lotes 1–5 implementados (base, capturas, editor/OCR, grabación, asistente+varios) + rebrand a
-`guiño` (v0.1.1). Empaquetado NSIS configurado. Queda QA manual de GUI, firma de código y
-publicación en la Web Store.
+Lotes 1–6 implementados + rebrand a `guiño` (v0.1.1) publicado en GitHub
+(`yassercu/recortes-pro`, release v0.1.1 con instalador NSIS y portable). Queda QA manual de
+GUI, firma de código y publicación en la Web Store.
 
 ## Trabajo en curso (SIN COMMIT)
-Rebrand completo de la marca visible a `guiño` sin tocar identificadores internos (`recortes-pro`,
-`recortes_pro`, comandos Tauri, claves de registro de políticas, `%LOCALAPPDATA%\RecortesPro`).
-Producto `guiño`, binario ASCII `guino.exe`, protocolo primario `guino://` con alias
-`recortes://` registrado, defaults `Pictures\guiño` y
-`Captura_{yyyy}-{MM}-{dd}_{HH}{mm}{ss}`. Verificado: clippy `-D warnings`, 114 tests Rust, tsc,
-28 tests Vitest y build de Vite en verde. Instalador NSIS generado:
-`src-tauri/target/release/bundle/nsis/guiño_0.1.1_x64-setup.exe` (1,99 MB); `guino.exe` 5,80 MB.
-Runtime comprobado: ventana `guiño` y `HKCU\Software\Classes\guino` creadas al arrancar.
+Nada. Rebrand commiteado (`4021deb`), previews de ajustes/asistente regeneradas con la marca
+nueva y artefactos 0.1.1 en `release/` (`ddbbbcf`). Verificado: clippy `-D warnings`, 114 tests
+Rust, tsc, 28 tests Vitest, build de Vite y `tauri build` en verde; runtime: proceso `guino`,
+título `guiño`, `HKCU\Software\Classes\guino` y `...\recortes` registrados.
 
 ## SIGUIENTE PASO
 1. QA manual en Windows 11: primer arranque (wizard), detección real de navegadores,
    `install_extension` (copia a `%LOCALAPPDATA%\RecortesPro\extension` + portapapeles) y
    `set_protocol_policy` en Chrome/Edge/Brave (debe desaparecer el aviso de `guino://`).
-2. Regenerar `docs/preview/*.png` con la marca nueva (los genera el orquestador) y, si se
-   distribuye el portable, reconstruir `release/` (aún contiene artefactos 0.1.0).
-3. Firmar el instalador (certificado de código) antes de distribuirlo.
-4. Publicar la extensión en Chrome Web Store o documentar la carga descomprimida definitiva.
+2. Firmar el instalador (certificado de código) antes de distribuirlo.
+3. Publicar la extensión en Chrome Web Store o documentar la carga descomprimida definitiva.
+4. Opcional: renombrar el repo en GitHub (`recortes-pro` → `guino`) y sacar `release/` del
+   historial git si se quiere un repo ligero.
 
 ## No tocar sin leer
 - `link.exe` no está en PATH: Cargo y Tauri deben ejecutarse dentro de `vcvars64.bat` (ver `ENV.md`).
