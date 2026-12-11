@@ -11,9 +11,13 @@ Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetr�
 
 ## Vista previa
 
-| Selección de región con lupa y color | Editor de anotaciones |
-| --- | --- |
-| ![Selección de región](docs/preview/overlay.png) | ![Editor](docs/preview/editor.png) |
+**Selección de región** con pantalla congelada, lupa 8×, medidas y color del píxel:
+
+![Selección de región](docs/preview/overlay.png)
+
+**Editor de anotaciones** con flechas, formas, pasos numerados y deshacer:
+
+![Editor](docs/preview/editor.png)
 
 | Ajustes y atajos | Asistente de primer arranque |
 | --- | --- |
