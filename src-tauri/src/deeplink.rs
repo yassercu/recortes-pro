@@ -148,4 +148,53 @@ mod tests {
     fn rejects_empty_input() {
         assert_eq!(parse_deeplink("   "), Err(DeepLinkError::Empty));
     }
+
+    #[test]
+    fn accepts_uppercase_scheme_host_and_mode() {
+        assert_eq!(
+            parse_deeplink("RECORTES://Capture?mode=REGION"),
+            Ok(Action::CaptureRegion)
+        );
+        assert_eq!(
+            parse_deeplink("Recortes:Capture?MODE=Settings"),
+            Ok(Action::OpenSettings)
+        );
+    }
+
+    #[test]
+    fn empty_or_bare_mode_falls_back_to_toolbar() {
+        assert_eq!(parse_deeplink("recortes://capture?mode="), Ok(Action::ShowToolbar));
+        assert_eq!(parse_deeplink("recortes://capture?foo=1&mode"), Ok(Action::ShowToolbar));
+        assert_eq!(parse_deeplink("recortes://capture?mode=&mode="), Ok(Action::ShowToolbar));
+    }
+
+    #[test]
+    fn first_mode_param_wins_and_later_ones_are_ignored() {
+        assert_eq!(
+            parse_deeplink("recortes://capture?mode=region&mode=record"),
+            Ok(Action::CaptureRegion)
+        );
+    }
+
+    #[test]
+    fn mode_is_trimmed_before_lookup() {
+        assert_eq!(
+            parse_deeplink("recortes://capture?mode= region "),
+            Ok(Action::CaptureRegion)
+        );
+    }
+
+    /// RFC 3986 allows (and recommends) percent-encoding inside a query value.
+    #[test]
+    #[ignore = "BUG: query_param() no decodifica percent-encoding: `mode=reg%69on` devuelve UnknownMode en vez de CaptureRegion; fix: aplicar percent-decoding (p. ej. urlencoding::decode) a `value` en query_param() antes de comparar"]
+    fn decodes_percent_encoded_mode() {
+        assert_eq!(
+            parse_deeplink("recortes://capture?mode=reg%69on"),
+            Ok(Action::CaptureRegion)
+        );
+        assert_eq!(
+            parse_deeplink("recortes://capture?mode=%77indow"),
+            Ok(Action::CaptureWindow)
+        );
+    }
 }

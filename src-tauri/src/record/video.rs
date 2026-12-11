@@ -386,6 +386,47 @@ mod tests {
     }
 
     #[test]
+    fn clip_crop_rounds_odd_sizes_on_odd_sources() {
+        // Odd source: the even requirement must never exceed it.
+        assert_eq!(
+            clip_crop((1919, 1079), Crop { x: 0, y: 0, width: 1919, height: 1079 }),
+            Crop { x: 0, y: 0, width: 1918, height: 1078 }
+        );
+        // Crop anchored at the last odd column: x clamps so a 2px-wide strip remains.
+        assert_eq!(
+            clip_crop((1919, 1079), Crop { x: 1918, y: 1078, width: 10, height: 10 }),
+            Crop { x: 1917, y: 1077, width: 2, height: 2 }
+        );
+        // Degenerate sources collapse to a zero crop instead of panicking.
+        assert_eq!(
+            clip_crop((0, 0), Crop { x: 0, y: 0, width: 10, height: 10 }),
+            Crop { x: 0, y: 0, width: 0, height: 0 }
+        );
+        assert_eq!(
+            clip_crop((1, 1), Crop { x: 0, y: 0, width: 1, height: 1 }),
+            Crop { x: 0, y: 0, width: 0, height: 0 }
+        );
+    }
+
+    #[test]
+    fn crop_rows_handles_odd_sources_and_edge_crops() {
+        // 3x3 odd frame: crop must round down to 2x2 and stay inside the buffer.
+        let source = vec![0_u8; 3 * 3 * 4];
+        let cropped = crop_bgra_rows(&source, (3, 3), Crop { x: 0, y: 0, width: 3, height: 3 })
+            .expect("recorte impar redondeado");
+        assert_eq!(cropped.len(), 2 * 2 * 4);
+        // Crop anchored on the bottom-right edge of a 4x3 frame.
+        let source = vec![0_u8; 4 * 3 * 4];
+        let cropped = crop_bgra_rows(&source, (4, 3), Crop { x: 3, y: 2, width: 2, height: 2 })
+            .expect("recorte en el borde");
+        assert_eq!(cropped.len(), 2 * 2 * 4);
+        // Zero-size source reports an error instead of panicking.
+        assert!(crop_bgra_rows(&[], (0, 0), Crop { x: 0, y: 0, width: 4, height: 4 }).is_err());
+        // One-pixel source cannot produce a 2x2 strip.
+        assert!(crop_bgra_rows(&[0_u8; 4], (1, 1), Crop { x: 0, y: 0, width: 1, height: 1 }).is_err());
+    }
+
+    #[test]
     fn crop_rows_copies_only_the_region() {
         // 4x3 frame, each pixel's red channel is its x, green is its y.
         let mut source = vec![0_u8; 4 * 3 * 4];

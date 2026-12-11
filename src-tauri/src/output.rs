@@ -495,4 +495,56 @@ mod tests {
             PathBuf::from("C:\\capturas\\shot.png")
         );
     }
+
+    #[test]
+    fn template_handles_year_rollover_and_year_padding() {
+        let new_year = Local
+            .with_ymd_and_hms(2099, 12, 31, 23, 59, 59)
+            .single()
+            .expect("fecha válida");
+        assert_eq!(
+            render_template("{yyyy}-{MM}-{dd}_{HH}{mm}{ss}", &new_year),
+            "2099-12-31_235959"
+        );
+        let after = Local
+            .with_ymd_and_hms(2100, 1, 1, 0, 0, 0)
+            .single()
+            .expect("fecha válida");
+        assert_eq!(
+            render_template("{yyyy}-{MM}-{dd}_{HH}{mm}{ss}", &after),
+            "2100-01-01_000000"
+        );
+    }
+
+    #[test]
+    fn sanitize_keeps_unicode_and_strips_control_characters() {
+        assert_eq!(sanitize_filename("capturañ_á"), "capturañ_á");
+        assert_eq!(sanitize_filename("a\u{7}b\nc\u{0}d"), "a_b_c_d");
+        // Trailing dots/spaces are illegal on Windows and get trimmed away.
+        assert_eq!(sanitize_filename("  nombre. . "), "nombre");
+        // Every reserved character gone leaves the fallback name.
+        assert_eq!(sanitize_filename("..."), "Recorte");
+        // Reserved device names survive the trim.
+        assert_eq!(sanitize_filename("con."), "con_");
+    }
+
+    #[test]
+    fn template_output_is_sanitized_like_a_filename() {
+        assert_eq!(render_template("CON", &stamp()), "CON_");
+        assert_eq!(render_template("a/b/c", &stamp()), "a_b_c");
+    }
+
+    #[test]
+    fn unique_path_falls_back_to_a_timestamp_when_all_suffixes_are_taken() {
+        let dir = Path::new("C:\\capturas");
+        let result = unique_path_with(dir, "shot", "png", |_| true);
+        let name = result
+            .file_name()
+            .expect("nombre de archivo")
+            .to_string_lossy()
+            .into_owned();
+        assert!(name.starts_with("shot_"), "name: {name}");
+        assert!(name.ends_with(".png"), "name: {name}");
+        assert_ne!(name, "shot.png");
+    }
 }

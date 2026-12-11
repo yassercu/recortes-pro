@@ -146,4 +146,46 @@ mod tests {
         assert_eq!(cropped.get_pixel(1, 1), &Rgba([255, 0, 0, 255]));
         assert!(crop_frame(&frame, Rect::new(20, 20, 5, 5)).is_none());
     }
+
+    #[test]
+    fn intersect_handles_edges_and_negative_origins() {
+        let limit = Rect::new(0, 0, 1920, 1080);
+        // Exactly on the right/bottom edge: half-open, so no overlap.
+        assert_eq!(intersect(Rect::new(1920, 0, 10, 10), limit), None);
+        assert_eq!(intersect(Rect::new(0, 1080, 10, 10), limit), None);
+        // Touching the corner from inside is a valid 1x1-free full rect.
+        assert_eq!(
+            intersect(Rect::new(1910, 1070, 10, 10), limit),
+            Some(Rect::new(1910, 1070, 10, 10))
+        );
+        // Zero-size rects never overlap, on either side.
+        assert_eq!(intersect(Rect::new(0, 0, 0, 0), limit), None);
+        assert_eq!(intersect(Rect::new(0, 0, 10, 10), Rect::new(0, 0, 0, 50)), None);
+        // Negative-origin monitor (left of the primary one).
+        let left = Rect::new(-1280, 0, 1280, 1024);
+        assert_eq!(intersect(left, left), Some(left));
+        assert_eq!(
+            intersect(Rect::new(-1300, -10, 100, 50), left),
+            Some(Rect::new(-1280, 0, 80, 40))
+        );
+        assert_eq!(intersect(Rect::new(10, 0, 50, 50), left), None);
+    }
+
+    #[test]
+    fn place_bottom_right_on_a_negative_monitor() {
+        let left = Rect::new(-1280, 0, 1280, 1024);
+        assert_eq!(place_bottom_right(left, (300, 200), 16), (-316, 808));
+        // A size bigger than the monitor clamps to the top-left margin.
+        assert_eq!(place_bottom_right(left, (2000, 2000), 16), (-1264, 16));
+    }
+
+    #[test]
+    fn crop_frame_clips_negative_and_out_of_bounds_rects() {
+        let frame = RgbaImage::from_pixel(4, 4, Rgba([0, 0, 0, 255]));
+        let cropped = crop_frame(&frame, Rect::new(-2, -2, 4, 4)).expect("recorte parcial");
+        assert_eq!((cropped.width(), cropped.height()), (2, 2));
+        // Fully outside the frame (negative coords) and zero size produce nothing.
+        assert!(crop_frame(&frame, Rect::new(-8, -8, 4, 4)).is_none());
+        assert!(crop_frame(&frame, Rect::new(0, 0, 0, 0)).is_none());
+    }
 }

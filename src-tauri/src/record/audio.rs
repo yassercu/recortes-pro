@@ -503,4 +503,75 @@ mod tests {
         let bytes = bus.take(1);
         assert_eq!(bytes, vec![0_u8; 4]);
     }
+
+    #[test]
+    fn resample_44100_to_48000_keeps_the_expected_length() {
+        let input = vec![0.25_f32; 44_100 * TARGET_CHANNELS];
+        let output = resample(&input, TARGET_CHANNELS, 44_100, 48_000);
+        assert_eq!(output.len(), 48_000 * TARGET_CHANNELS);
+        // Constant signal: linear interpolation must reproduce it exactly.
+        for sample in &output {
+            assert!((sample - 0.25).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn resample_keeps_interleaved_channels_aligned() {
+        // Left channel constant +1, right channel constant -1.
+        let mut input = Vec::with_capacity(200);
+        for _ in 0..100 {
+            input.push(1.0_f32);
+            input.push(-1.0_f32);
+        }
+        let output = resample(&input, 2, 100, 250);
+        assert_eq!(output.len(), 250 * 2);
+        let (pairs, _rest) = output.as_chunks::<2>();
+        for pair in pairs {
+            assert!((pair[0] - 1.0).abs() < 1e-6, "left drifted: {pair:?}");
+            assert!((pair[1] + 1.0).abs() < 1e-6, "right drifted: {pair:?}");
+        }
+    }
+
+    #[test]
+    fn resample_guards_degenerate_inputs() {
+        assert!(resample(&[], 2, 44_100, 48_000).is_empty());
+        assert!(resample(&[0.0], 2, 44_100, 48_000).is_empty());
+        assert!(resample(&[0.0; 4], 0, 44_100, 48_000).is_empty());
+        assert!(resample(&[0.0; 4], 2, 0, 48_000).is_empty());
+        assert!(resample(&[0.0; 4], 2, 48_000, 0).is_empty());
+    }
+
+    #[test]
+    fn converts_mono_i16_to_duplicated_stereo() {
+        let samples: [i16; 2] = [32_767, -32_768];
+        let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+        let converted = convert_to_stereo_f32(&bytes, InputFormat::I16, 1);
+        assert_eq!(converted.len(), 4);
+        assert!((converted[0] - converted[1]).abs() < 1e-6);
+        assert!((converted[0] - 32_767.0 / 32_768.0).abs() < 1e-6);
+        assert!((converted[2] - converted[3]).abs() < 1e-6);
+        assert!((converted[2] + 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn convert_rejects_empty_channel_layouts_and_short_packets() {
+        assert!(convert_to_stereo_f32(&[0_u8; 16], InputFormat::F32, 0).is_empty());
+        // A packet smaller than one full frame yields nothing instead of panicking.
+        assert!(convert_to_stereo_f32(&[0_u8; 4], InputFormat::F32, 2).is_empty());
+        assert!(convert_to_stereo_f32(&[], InputFormat::I16, 2).is_empty());
+    }
+
+    #[test]
+    fn mix_keeps_the_tail_of_a_longer_target() {
+        let mut target = vec![0.5_f32, 0.5, 0.5];
+        mix_add(&mut target, &[0.5]);
+        assert_eq!(target, vec![1.0, 0.5, 0.5]);
+    }
+
+    #[test]
+    fn take_of_zero_frames_returns_nothing() {
+        let bus = AudioBus::new(1);
+        bus.push(0, &[1.0, 1.0]);
+        assert!(bus.take(0).is_empty());
+    }
 }

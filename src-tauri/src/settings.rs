@@ -209,4 +209,66 @@ mod tests {
         assert_eq!(settings.accent_color, DEFAULT_ACCENT);
         assert!(settings.save_folder.ends_with("Recortes Pro"));
     }
+
+    #[test]
+    fn empty_json_deserializes_to_full_defaults() {
+        let settings: Settings = serde_json::from_str("{}").expect("json vacío");
+        assert_eq!(settings, Settings::default());
+    }
+
+    #[test]
+    fn unknown_and_snake_case_fields_are_ignored() {
+        let settings: Settings = serde_json::from_str(
+            r#"{"fps": 60, "alienField": {"nested": [1, 2]}, "hotkey_show_toolbar": "Ctrl+Alt+Q"}"#,
+        )
+        .expect("campos desconocidos ignorados");
+        assert_eq!(settings.fps, 60);
+        // camelCase is the wire format, so the snake_case key lands on the default.
+        assert_eq!(settings.hotkey_show_toolbar, "Ctrl+Alt+S");
+    }
+
+    #[test]
+    fn invalid_enum_and_numeric_values_fail_to_deserialize() {
+        assert!(serde_json::from_str::<Settings>(r#"{"imageFormat": "gif"}"#).is_err());
+        assert!(serde_json::from_str::<Settings>(r#"{"defaultAudioMode": "surround"}"#).is_err());
+        assert!(serde_json::from_str::<Settings>(r#"{"fps": "fast"}"#).is_err());
+        assert!(serde_json::from_str::<Settings>(r#"{"copyToClipboard": "yes"}"#).is_err());
+        // Corrupt JSON is what `load()` catches to fall back to defaults.
+        assert!(serde_json::from_str::<Settings>("{not json").is_err());
+    }
+
+    #[test]
+    fn sanitize_repairs_blank_templates_and_trims_hotkeys() {
+        let settings = Settings {
+            filename_template: "   ".into(),
+            hotkey_capture_region: "  Ctrl+Alt+R  ".into(),
+            ..Settings::default()
+        }
+        .sanitized();
+        assert_eq!(settings.filename_template, Settings::default().filename_template);
+        assert_eq!(settings.hotkey_capture_region, "Ctrl+Alt+R");
+    }
+
+    /// An empty hotkey after trimming leaves the action without any shortcut:
+    /// `register_all()` only logs the failure, so the user cannot trigger it.
+    #[test]
+    #[ignore = "BUG: Settings::sanitized() repara accent/template/folder pero deja hotkeys vacíos o en blanco (hotkey_show_toolbar: \"\"), y el atajo se registra en vacío; fix: en sanitized(), para cada hotkey, si trim() queda vacío devolver el valor por defecto de Settings::default()"]
+    fn blank_hotkeys_fall_back_to_defaults() {
+        let settings = Settings {
+            hotkey_show_toolbar: "".into(),
+            hotkey_capture_region: "   ".into(),
+            ..Settings::default()
+        }
+        .sanitized();
+        assert_eq!(settings.hotkey_show_toolbar, "Ctrl+Alt+S");
+        assert_eq!(settings.hotkey_capture_region, "Ctrl+Alt+R");
+    }
+
+    #[test]
+    fn sanitize_clamps_fps_to_the_lower_bound() {
+        let settings = Settings { fps: 0, ..Settings::default() }.sanitized();
+        assert_eq!(settings.fps, 15);
+        let settings = Settings { fps: 16, ..Settings::default() }.sanitized();
+        assert_eq!(settings.fps, 16);
+    }
 }
