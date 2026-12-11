@@ -1,10 +1,16 @@
 //! System tray icon and menu (SPEC §10).
 
+use std::sync::Mutex;
+
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager, Wry};
 
 use crate::actions::{self, Action};
+
+/// Keeps the recording item around so its label can follow the recording state.
+#[derive(Default)]
+pub struct TrayState(Mutex<Option<MenuItem<Wry>>>);
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let region = MenuItem::with_id(app, "capture-region", "Capturar región", true, None::<&str>)?;
@@ -12,7 +18,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let fullscreen =
         MenuItem::with_id(app, "capture-fullscreen", "Pantalla completa", true, None::<&str>)?;
     let record =
-        MenuItem::with_id(app, "toggle-recording", "Grabar / detener", true, None::<&str>)?;
+        MenuItem::with_id(app, "toggle-recording", "Iniciar grabación", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "open-settings", "Ajustes…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
     let separator_top = PredefinedMenuItem::separator(app)?;
@@ -67,6 +73,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     }
 
     builder.build(app)?;
+    // Keep a handle so `set_recording` can retitle the item.
+    app.manage(TrayState(Mutex::new(Some(record))));
     Ok(())
 }
 
@@ -78,5 +86,22 @@ fn action_for(id: &str) -> Option<Action> {
         "toggle-recording" => Some(Action::ToggleRecording),
         "open-settings" => Some(Action::OpenSettings),
         _ => None,
+    }
+}
+
+/// Mirrors the recording state on the tray item label.
+pub fn set_recording(app: &AppHandle, recording: bool) {
+    let Some(state) = app.try_state::<TrayState>() else {
+        return;
+    };
+    let Ok(guard) = state.0.lock() else {
+        return;
+    };
+    let Some(item) = guard.as_ref() else {
+        return;
+    };
+    let label = if recording { "Detener grabación" } else { "Iniciar grabación" };
+    if let Err(err) = item.set_text(label) {
+        eprintln!("[tray] no se pudo actualizar la etiqueta de grabación: {err}");
     }
 }

@@ -4,13 +4,19 @@
  */
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  cancelRecordSelection,
   cancelRegion,
   copyText,
+  finishRecordFullscreen,
+  finishRecordRegion,
+  finishRecordWindow,
   finishRegion,
   finishWindow,
   getOverlayFrame,
   getOverlayInfo,
+  getSettings,
   overlayReady,
+  type AudioMode,
   type CaptureIntent,
   type CaptureMode,
   type PostAction,
@@ -75,6 +81,9 @@ const windowChip = byId<HTMLDivElement>("window-chip");
 const windowTitle = byId<HTMLSpanElement>("window-title");
 const windowApp = byId<HTMLSpanElement>("window-app");
 const mini = byId<HTMLDivElement>("mini");
+const recMini = byId<HTMLDivElement>("rec-mini");
+const recAudio = byId<HTMLSelectElement>("rec-audio");
+const recFps = byId<HTMLSelectElement>("rec-fps");
 const hint = byId<HTMLDivElement>("hint");
 
 const context = canvas.getContext("2d");
@@ -108,6 +117,8 @@ let drag: Drag | null = null;
 let pointer: Point = { x: 0, y: 0 };
 let hoveredWindow: WindowInfo | null = null;
 let busy = false;
+let recordAudio: AudioMode = "none";
+let recordFps = 30;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
@@ -321,7 +332,7 @@ function drawSelection(): void {
 
 function draw(): void {
   drawFrame();
-  if (mode === "window") {
+  if (mode === "window" || (mode === "record" && drag === null)) {
     drawWindowHighlights();
   }
   drawSelection();
@@ -344,15 +355,17 @@ function positionSizeLabel(): void {
   sizeLabel.style.top = `${above >= 4 ? above : selection.y + 6}px`;
 }
 
-function positionMiniToolbar(): void {
+function placeMini(element: HTMLElement): void {
+  const width = element.offsetWidth;
+  const height = element.offsetHeight;
+  const gap = 8;
+
   if (selection === null) {
-    mini.classList.remove("is-visible");
+    // Record mode keeps its toolbar reachable before a selection exists.
+    element.style.left = `${Math.max(4, (cssWidth - width) / 2)}px`;
+    element.style.top = `${Math.max(4, cssHeight - height - 56)}px`;
     return;
   }
-  mini.classList.add("is-visible");
-  const width = mini.offsetWidth;
-  const height = mini.offsetHeight;
-  const gap = 8;
 
   let top = selection.y + selection.height + gap;
   if (top + height > cssHeight - 4) {
@@ -362,13 +375,31 @@ function positionMiniToolbar(): void {
     top = clamp(selection.y + selection.height - height - gap, 4, Math.max(4, cssHeight - height - 4));
   }
   const left = clamp(selection.x, 4, Math.max(4, cssWidth - width - 4));
-  mini.style.left = `${left}px`;
-  mini.style.top = `${top}px`;
+  element.style.left = `${left}px`;
+  element.style.top = `${top}px`;
+}
+
+function positionMiniToolbar(): void {
+  const recording = mode === "record";
+  mini.classList.toggle("is-visible", !recording && selection !== null);
+  recMini.classList.toggle("is-visible", recording);
+  if (recording) {
+    placeMini(recMini);
+  } else if (selection !== null) {
+    placeMini(mini);
+  }
 }
 
 function renderHint(): void {
   if (mode === "window") {
     hint.textContent = "Haz clic en una ventana para capturarla · Esc cancela";
+    return;
+  }
+  if (mode === "record") {
+    hint.textContent =
+      selection === null
+        ? "Arrastra para grabar una región, haz clic en una ventana o pulsa F para el monitor completo · Esc cancela"
+        : "Pulsa Grabar para empezar · F graba el monitor completo · Esc cancela";
     return;
   }
   hint.textContent =
@@ -493,7 +524,7 @@ function onPointerMove(event: PointerEvent): void {
     canvas.style.cursor = cursorFor(handle);
   }
 
-  if (mode === "window") {
+  if (mode === "window" || (mode === "record" && drag === null)) {
     hoveredWindow = windowAt(pointer);
     draw();
     updateWindowChip();
@@ -539,14 +570,20 @@ function onPointerDown(event: PointerEvent): void {
   updateChrome();
 }
 
-function onPointerUp(): void {
+function onPointerUp(event: PointerEvent): void {
   if (drag === null) {
     return;
   }
+  pointer = { x: event.clientX, y: event.clientY };
   const wasNew = drag.kind === "new";
   drag = null;
   if (wasNew && selection !== null && (selection.width < MIN_SELECTION || selection.height < MIN_SELECTION)) {
     selection = null;
+  }
+  // In record mode a click without a drag picks the window under the cursor.
+  if (mode === "record" && wasNew && selection === null && windowAt(pointer) !== null) {
+    void confirmRecordWindow();
+    return;
   }
   draw();
   updateChrome();
@@ -623,8 +660,107 @@ async function copyColour(): Promise<void> {
   }
 }
 
+async function confirmRecordRegion(): Promise<void> {
+  if (selection === null || busy) {
+    return;
+  }
+  busy = true;
+  const physical: Rect = {
+    x: toPhysicalX(selection.x),
+    y: toPhysicalY(selection.y),
+    width: Math.max(1, Math.round(selection.width * scaleX)),
+    height: Math.max(1, Math.round(selection.height * scaleY)),
+  };
+  try {
+    await finishRecordRegion(monitorIndex, physical, recordAudio, recordFps);
+  } catch (error) {
+    busy = false;
+    logError("grabar región", error);
+  }
+}
+
+async function confirmRecordWindow(): Promise<void> {
+  if (busy) {
+    return;
+  }
+  busy = true;
+  try {
+    await finishRecordWindow(
+      monitorIndex,
+      toPhysicalX(pointer.x),
+      toPhysicalY(pointer.y),
+      recordAudio,
+      recordFps,
+    );
+  } catch (error) {
+    busy = false;
+    logError("grabar ventana", error);
+  }
+}
+
+async function confirmRecordFullscreen(): Promise<void> {
+  if (busy) {
+    return;
+  }
+  busy = true;
+  try {
+    await finishRecordFullscreen(monitorIndex, recordAudio, recordFps);
+  } catch (error) {
+    busy = false;
+    logError("grabar monitor", error);
+  }
+}
+
+function cancelRecord(): void {
+  if (busy) {
+    return;
+  }
+  busy = true;
+  cancelRecordSelection().catch((error: unknown) => {
+    busy = false;
+    logError("cancelar grabación", error);
+  });
+}
+
 function onKeyDown(event: KeyboardEvent): void {
   const step = event.shiftKey ? 10 : 1;
+
+  if (mode === "record") {
+    switch (event.key) {
+      case "Escape":
+        event.preventDefault();
+        cancelRecord();
+        return;
+      case "f":
+      case "F":
+        event.preventDefault();
+        void confirmRecordFullscreen();
+        return;
+      case "Enter":
+        event.preventDefault();
+        void confirmRecordRegion();
+        return;
+      case "ArrowLeft":
+        event.preventDefault();
+        nudge(-step, 0);
+        return;
+      case "ArrowRight":
+        event.preventDefault();
+        nudge(step, 0);
+        return;
+      case "ArrowUp":
+        event.preventDefault();
+        nudge(0, -step);
+        return;
+      case "ArrowDown":
+        event.preventDefault();
+        nudge(0, step);
+        return;
+      default:
+        return;
+    }
+  }
+
   switch (event.key) {
     case "Escape":
       event.preventDefault();
@@ -669,8 +805,7 @@ function onKeyDown(event: KeyboardEvent): void {
 function wire(): void {
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerdown", onPointerDown);
-  canvas.addEventListener("pointerup", onPointerUp);
-  canvas.addEventListener("pointerleave", () => {
+  canvas.addEventListener("pointerup", onPointerUp);  canvas.addEventListener("pointerleave", () => {
     magnifier.hidden = true;
     magnifierInfo.style.display = "none";
   });
@@ -701,6 +836,30 @@ function wire(): void {
     });
   });
   mini.querySelector<HTMLButtonElement>('[data-action="cancel"]')?.addEventListener("click", cancel);
+
+  recMini.querySelectorAll<HTMLButtonElement>("[data-record]").forEach((button) => {
+    button.addEventListener("click", () => {
+      switch (button.dataset["record"]) {
+        case "go":
+          void confirmRecordRegion();
+          break;
+        case "fullscreen":
+          void confirmRecordFullscreen();
+          break;
+        case "cancel":
+          cancelRecord();
+          break;
+        default:
+          break;
+      }
+    });
+  });
+  recAudio.addEventListener("change", () => {
+    recordAudio = recAudio.value as AudioMode;
+  });
+  recFps.addEventListener("change", () => {
+    recordFps = recFps.value === "60" ? 60 : 30;
+  });
 
   document.addEventListener("keydown", onKeyDown);
 }
@@ -759,6 +918,18 @@ async function init(): Promise<void> {
   windows = info.windows;
   frameWidth = info.frameWidth;
   frameHeight = info.frameHeight;
+
+  if (mode === "record") {
+    try {
+      const settings = await getSettings();
+      recordAudio = settings.defaultAudioMode;
+      recordFps = settings.fps >= 55 ? 60 : 30;
+      recAudio.value = recordAudio;
+      recFps.value = String(recordFps);
+    } catch (error) {
+      logError("cargar ajustes de grabación", error);
+    }
+  }
 
   await loadFrame();
   resize();

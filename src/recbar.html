@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Grabando — Recortes Pro</title>
+    <link rel="stylesheet" href="./styles/tokens.css" />
+    <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/recbar.css" />
+  </head>
+  <body class="recbar-body">
+    <div class="recbar" id="recbar">
+      <span class="rec-dot" id="rec-dot" aria-hidden="true"></span>
+      <span class="rec-clock" id="rec-clock">00:00</span>
+      <span class="rec-audio" id="rec-audio" title="Sin audio">
+        <span class="icon" data-icon="volume" id="rec-audio-icon"></span>
+      </span>
+      <span class="rec-spacer" data-tauri-drag-region></span>
+      <button class="rec-btn" type="button" id="btn-pause" title="Pausar la grabación" aria-label="Pausar o reanudar">
+        <span class="icon" data-icon="pause" id="icon-pause"></span>
+      </button>
+      <button class="rec-btn rec-btn--stop" type="button" id="btn-stop" title="Detener y guardar" aria-label="Detener la grabación">
+        <span class="icon" data-icon="stop"></span>
+      </button>
+      <button class="rec-btn rec-btn--ghost" type="button" id="btn-cancel" title="Cancelar y borrar" aria-label="Cancelar la grabación">
+        <span class="icon" data-icon="close"></span>
+      </button>
+    </div>
+
+    <script type="module" src="./recbar.ts"></script>
+  </body>
+</html>

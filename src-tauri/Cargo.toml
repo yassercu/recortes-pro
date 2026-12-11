@@ -42,6 +42,8 @@ windows = { version = "0.62", features = [
   "Win32_System_WinRT",
   "Win32_UI_WindowsAndMessaging",
 ] }
+windows-capture = "2.0.1"
+wasapi = "0.28.0"
 
 [profile.release]
 codegen-units = 1

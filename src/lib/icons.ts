@@ -31,7 +31,12 @@ export type IconName =
   | "crop"
   | "undo"
   | "redo"
-  | "fit";
+  | "fit"
+  | "play"
+  | "pause"
+  | "stop"
+  | "volume"
+  | "mic";
 
 const wrap = (body: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -80,6 +85,11 @@ export const ICONS: Record<IconName, string> = {
   undo: wrap('<path d="M4 9h10a5 5 0 0 1 0 10H8"/><path d="m8 5-4 4 4 4"/>'),
   redo: wrap('<path d="M20 9H10a5 5 0 0 0 0 10h6"/><path d="m16 5 4 4-4 4"/>'),
   fit: wrap('<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>'),
+  play: wrap('<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>'),
+  pause: wrap('<rect x="7" y="5" width="3.6" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.4" y="5" width="3.6" height="14" rx="1" fill="currentColor" stroke="none"/>'),
+  stop: wrap('<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>'),
+  volume: wrap('<path d="M4 9.5h3L12 5v14l-5-4.5H4z"/><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/>'),
+  mic: wrap('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/>'),
 };
 
 /** Brand mark extracted from `assets/brand/icono.svg`, accent-aware. */

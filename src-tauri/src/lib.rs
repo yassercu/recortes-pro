@@ -10,11 +10,13 @@ mod deeplink;
 mod handoff;
 mod ocr;
 mod output;
+mod record;
 mod settings;
 mod shortcuts;
 mod tray;
+mod winutil;
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_global_shortcut::ShortcutState;
 
@@ -49,7 +51,7 @@ pub fn handle_deeplink(app: &AppHandle, raw: &str) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         // Single instance must be the first plugin: it owns argv forwarding.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             let mut forwarded = false;
@@ -90,6 +92,7 @@ pub fn run() {
         .manage(capture::CaptureState::default())
         .manage(output::OutputState::default())
         .manage(handoff::HandoffState::default())
+        .manage(record::RecordingState::default())
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
             settings::save_settings,
@@ -104,6 +107,17 @@ pub fn run() {
             capture::finish_window,
             capture::cancel_region,
             capture::set_capture_delay,
+            capture::finish_record_region,
+            capture::finish_record_window,
+            capture::finish_record_fullscreen,
+            capture::cancel_record_selection,
+            record::get_recording_state,
+            record::pause_recording,
+            record::resume_recording,
+            record::stop_recording,
+            record::cancel_recording,
+            record::play_recording,
+            record::reveal_recording,
             output::get_last_capture,
             output::get_thumb_preview,
             output::copy_last_capture,
@@ -130,6 +144,10 @@ pub fn run() {
             }
             tray::create(&handle)?;
             actions::show_toolbar(&handle)?;
+            // The toolbar must not appear inside its own recordings.
+            if let Some(window) = handle.get_webview_window("main") {
+                winutil::exclude_from_capture(&window);
+            }
 
             #[cfg(desktop)]
             if let Err(err) = app.deep_link().register(deeplink::SCHEME) {
@@ -153,6 +171,13 @@ pub fn run() {
                 }
             }
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("error al iniciar Recortes Pro");
+
+    app.run(|handle, event| {
+        // Never leave a half-written MP4 behind when the app is asked to quit.
+        if let tauri::RunEvent::ExitRequested { .. } = event {
+            record::stop_for_exit(handle);
+        }
+    });
 }

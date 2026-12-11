@@ -9,6 +9,7 @@ import {
   setCaptureDelay,
   type ActionName,
   type AudioMode,
+  type RecordingInfo,
   type Settings,
 } from "./lib/api";
 import { LOGO_MARK, mountIcons } from "./lib/icons";
@@ -32,6 +33,11 @@ let audioMode: AudioMode = "none";
 let delayIndex = 0;
 let countdownTimer = 0;
 let tooltipTimer = 0;
+let recording = false;
+let recordBase = 0;
+let recordBaseAt = 0;
+let recordPaused = false;
+let recordClock = 0;
 
 const appWindow = getCurrentWindow();
 
@@ -45,6 +51,7 @@ function byId<T extends HTMLElement>(id: string): T {
 
 const bar = byId<HTMLDivElement>("bar");
 const recordButton = byId<HTMLButtonElement>("btn-record");
+const recordTimer = byId<HTMLSpanElement>("rec-timer");
 const audioButton = byId<HTMLButtonElement>("btn-audio");
 const delayButton = byId<HTMLButtonElement>("btn-delay");
 const delayLabel = byId<HTMLSpanElement>("delay-label");
@@ -69,7 +76,9 @@ function applySettings(next: Settings): void {
   setTooltip("btn-window", tooltip("Ventana", next.hotkeyCaptureWindow));
   setTooltip("btn-fullscreen", tooltip("Pantalla completa", next.hotkeyCaptureFullscreen));
   setTooltip("btn-settings", tooltip("Ajustes", ""));
-  setTooltip("btn-record", tooltip(`Grabar (${AUDIO_LABEL[audioMode]})`, next.hotkeyToggleRecording));
+  if (!recording) {
+    setTooltip("btn-record", tooltip(`Grabar (${AUDIO_LABEL[audioMode]})`, next.hotkeyToggleRecording));
+  }
 
   audioButton.classList.toggle("has-audio", audioMode !== "none");
   renderAudioTooltip();
@@ -82,6 +91,46 @@ function setTooltip(id: string, text: string): void {
 
 function renderAudioTooltip(): void {
   audioButton.dataset["tooltip"] = `Audio: ${AUDIO_LABEL[audioMode]} · clic para cambiar`;
+}
+
+/* --- Recording state ---------------------------------------------------- */
+
+function formatClock(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = Math.max(0, totalSeconds % 60);
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function paintClock(): void {
+  if (!recording) {
+    recordTimer.textContent = "00:00";
+    return;
+  }
+  const elapsed = recordPaused
+    ? recordBase
+    : recordBase + Math.floor((Date.now() - recordBaseAt) / 1000);
+  recordTimer.textContent = formatClock(elapsed);
+}
+
+function renderRecording(info: RecordingInfo): void {
+  recording = info.recording;
+  recordPaused = info.paused;
+  recordBase = info.elapsedSeconds;
+  recordBaseAt = Date.now();
+
+  window.clearInterval(recordClock);
+  recordButton.classList.toggle("is-recording", recording);
+  bar.classList.toggle("is-recording", recording);
+  recordTimer.hidden = !recording;
+  recordTimer.classList.toggle("is-paused", recording && recordPaused);
+  recordButton.dataset["tooltip"] = recording
+    ? "Detener grabación"
+    : tooltip(`Grabar (${AUDIO_LABEL[audioMode]})`, settings?.hotkeyToggleRecording ?? "");
+
+  paintClock();
+  if (recording && !recordPaused) {
+    recordClock = window.setInterval(paintClock, 500);
+  }
 }
 
 function currentDelay(): number {
@@ -197,7 +246,9 @@ function wire(): void {
     audioMode = next;
     audioButton.classList.toggle("has-audio", next !== "none");
     renderAudioTooltip();
-    recordButton.dataset["tooltip"] = tooltip(`Grabar (${AUDIO_LABEL[next]})`, settings?.hotkeyToggleRecording ?? "");
+    if (!recording) {
+      recordButton.dataset["tooltip"] = tooltip(`Grabar (${AUDIO_LABEL[next]})`, settings?.hotkeyToggleRecording ?? "");
+    }
     void persist({ defaultAudioMode: next });
   });
 
@@ -232,6 +283,9 @@ function wire(): void {
   );
   void listen<string>("capture-failed", (event) => showFailure(event.payload)).catch(
     (error: unknown) => logError("escuchar capture-failed", error),
+  );
+  void listen<RecordingInfo>("recording-state", (event) => renderRecording(event.payload)).catch(
+    (error: unknown) => logError("escuchar recording-state", error),
   );
 
   wireTooltips();

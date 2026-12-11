@@ -49,6 +49,41 @@
   display: block;
 }
 
+/* Video recording toast: no first frame decode, just a clear icon. */
+.thumb-video {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: rgba(255, 107, 94, 0.9);
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255, 107, 94, 0.16), transparent 62%),
+    rgba(9, 16, 13, 0.85);
+}
+
+.thumb-video .icon {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+
+.thumb-video svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.thumb-video-label {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .thumb-badge {
   position: absolute;
   top: 8px;

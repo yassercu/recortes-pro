@@ -45,6 +45,8 @@ pub fn open(app: &AppHandle, monitors: &[MonitorInfo]) -> Result<(), CaptureErro
         window
             .set_size(PhysicalSize::new(monitor.rect.width, monitor.rect.height))
             .map_err(|err| CaptureError::Overlay(err.to_string()))?;
+        // Never let the selection overlay itself appear in a recording started from it.
+        crate::winutil::exclude_from_capture(&window);
     }
     Ok(())
 }

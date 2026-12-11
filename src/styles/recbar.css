@@ -1,0 +1,126 @@
+/* Recording control bar (260x44 frameless window). */
+.recbar-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  background: transparent;
+}
+
+.recbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, rgba(32, 49, 41, 0.95), rgba(20, 32, 27, 0.94));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-bar);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5a4d;
+  box-shadow: 0 0 8px rgba(255, 90, 77, 0.8);
+  animation: rec-dot-pulse 1.4s var(--ease-out) infinite;
+  flex: 0 0 auto;
+}
+
+.rec-dot.is-paused {
+  background: var(--text-muted);
+  box-shadow: none;
+  animation: none;
+}
+
+@keyframes rec-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+.rec-clock {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  min-width: 44px;
+}
+
+.rec-clock.is-paused {
+  color: var(--text-muted);
+}
+
+.rec-audio {
+  display: inline-flex;
+  align-items: center;
+  color: var(--brand-accent);
+}
+
+.rec-audio.is-muted {
+  color: var(--text-muted);
+}
+
+.rec-audio .icon,
+.rec-btn .icon {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.rec-audio svg,
+.rec-btn svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rec-spacer {
+  flex: 1 1 auto;
+  align-self: stretch;
+}
+
+.rec-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.rec-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+  transform: scale(1.06);
+}
+
+.rec-btn--stop {
+  color: #ff8a80;
+}
+
+.rec-btn--stop:hover {
+  color: #ffb3ab;
+  background: rgba(255, 90, 77, 0.16);
+}
+
+.rec-btn--ghost {
+  color: var(--text-muted);
+}

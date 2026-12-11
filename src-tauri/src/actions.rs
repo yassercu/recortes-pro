@@ -1,8 +1,7 @@
 //! Central action dispatch used by the toolbar UI, tray, hotkeys and deep links.
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_notification::NotificationExt;
+use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 
 use crate::capture::{self, CaptureMode};
 
@@ -19,17 +18,6 @@ pub enum Action {
 }
 
 impl Action {
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::ShowToolbar => "Abrir barra",
-            Self::CaptureRegion => "Capturar región",
-            Self::CaptureWindow => "Capturar ventana",
-            Self::CaptureFullscreen => "Capturar pantalla completa",
-            Self::ToggleRecording => "Iniciar/detener grabación",
-            Self::OpenSettings => "Ajustes",
-        }
-    }
-
     /// Maps a deep-link `mode` value to an action.
     pub fn from_mode(mode: &str) -> Option<Self> {
         match mode.trim().to_ascii_lowercase().as_str() {
@@ -58,16 +46,7 @@ pub fn dispatch(app: &AppHandle, action: Action) -> Result<(), String> {
         Action::CaptureFullscreen => {
             capture::request(app, CaptureMode::Fullscreen).map_err(|err| err.to_string())
         }
-        Action::ToggleRecording => {
-            eprintln!("[actions] {} solicitado (pendiente de implementar)", action.label());
-            let _ = app.emit("action-requested", action);
-            app.notification()
-                .builder()
-                .title("Recortes Pro")
-                .body(format!("{}: aún no implementado", action.label()))
-                .show()
-                .map_err(|err| err.to_string())
-        }
+        Action::ToggleRecording => crate::record::toggle(app),
     }
 }
 

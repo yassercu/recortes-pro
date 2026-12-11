@@ -116,6 +116,40 @@
   color: var(--brand-accent);
 }
 
+/* Live recording button + timer. */
+.tool.is-recording {
+  color: #ff6b5e;
+  background: rgba(255, 107, 94, 0.14);
+  animation: rec-pulse 1.6s var(--ease-out) infinite;
+}
+
+.tool.is-recording .icon {
+  filter: drop-shadow(0 0 6px rgba(255, 107, 94, 0.65));
+}
+
+.rec-timer {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: #ff9a91;
+}
+
+.rec-timer.is-paused {
+  color: var(--text-muted);
+}
+
+@keyframes rec-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 107, 94, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(255, 107, 94, 0);
+  }
+}
+
 .tool--chevron {
   min-width: 22px;
   width: 22px;

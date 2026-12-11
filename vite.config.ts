@@ -26,6 +26,7 @@ export default defineConfig({
         pin: "src/pin.html",
         settings: "src/settings.html",
         welcome: "src/welcome.html",
+        recbar: "src/recbar.html",
       },
     },
   },

@@ -13,6 +13,10 @@
     <div class="thumb-card" id="card">
       <div class="thumb-preview">
         <img id="preview" alt="Vista previa de la captura" />
+        <div class="thumb-video" id="video-art" hidden>
+          <span class="icon" data-icon="record"></span>
+          <span class="thumb-video-label" id="video-label">Grabación</span>
+        </div>
         <span class="thumb-badge" id="badge">Captura lista</span>
         <span class="thumb-dims" id="dims"></span>
       </div>
@@ -20,6 +24,9 @@
         <span class="thumb-name" id="name">—</span>
         <button class="thumb-btn" type="button" id="btn-folder" title="Abrir carpeta">
           <span class="icon" data-icon="folder"></span>
+        </button>
+        <button class="thumb-btn thumb-btn--accent" type="button" id="btn-play" title="Reproducir la grabación" hidden>
+          <span class="icon" data-icon="play"></span>
         </button>
         <button class="thumb-btn thumb-btn--accent" type="button" id="btn-copy" title="Copiar la imagen">
           <span class="icon" data-icon="copy"></span>

@@ -47,6 +47,33 @@
       <button class="mini-btn mini-btn--ghost" type="button" data-action="cancel">Cancelar</button>
     </div>
 
+    <div class="mini rec-mini" id="rec-mini">
+      <button class="mini-btn mini-btn--accent" type="button" data-record="go">
+        <span class="icon" data-icon="record"></span>Grabar
+      </button>
+      <span class="mini-sep"></span>
+      <label class="rec-field" for="rec-audio">Audio
+        <select id="rec-audio">
+          <option value="none">Sin audio</option>
+          <option value="system">Sistema</option>
+          <option value="microphone">Micrófono</option>
+          <option value="both">Ambos</option>
+        </select>
+      </label>
+      <label class="rec-field" for="rec-fps">FPS
+        <select id="rec-fps">
+          <option value="30">30</option>
+          <option value="60">60</option>
+        </select>
+      </label>
+      <span class="mini-sep"></span>
+      <button class="mini-btn" type="button" data-record="fullscreen" title="Grabar el monitor completo (F)">
+        <span class="icon" data-icon="fullscreen"></span>Monitor
+      </button>
+      <span class="mini-sep"></span>
+      <button class="mini-btn mini-btn--ghost" type="button" data-record="cancel">Cancelar</button>
+    </div>
+
     <div class="hint" id="hint"></div>
 
     <script type="module" src="./overlay.ts"></script>

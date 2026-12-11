@@ -20,6 +20,8 @@ use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::output;
+use crate::record::video::{clip_crop, Crop, Target};
+use crate::settings::AudioMode;
 use geometry::Rect;
 use screen::MonitorInfo;
 use window::WindowInfo;
@@ -34,6 +36,8 @@ pub enum CaptureMode {
     Region,
     Window,
     Fullscreen,
+    /// Selection used to start a screen recording (region, window or monitor).
+    Record,
 }
 
 /// What to do with the finished crop. The overlay mini-toolbar can override settings.
@@ -185,7 +189,7 @@ fn run(app: &AppHandle, mode: CaptureMode) -> Result<(), CaptureError> {
 
     match mode {
         CaptureMode::Fullscreen => fullscreen(app),
-        CaptureMode::Region | CaptureMode::Window => begin_selection(app, mode),
+        CaptureMode::Region | CaptureMode::Window | CaptureMode::Record => begin_selection(app, mode),
     }
 }
 
@@ -211,7 +215,8 @@ fn fullscreen(app: &AppHandle) -> Result<(), CaptureError> {
 fn begin_selection(app: &AppHandle, mode: CaptureMode) -> Result<(), CaptureError> {
     let frames = screen::capture_all()?;
     let monitors: Vec<MonitorInfo> = frames.iter().map(|frame| frame.info.clone()).collect();
-    let windows = if mode == CaptureMode::Window { window::list_visible() } else { Vec::new() };
+    // Record mode also lets the user click a window, so it needs the window list too.
+    let windows = if mode == CaptureMode::Region { Vec::new() } else { window::list_visible() };
 
     let mut by_monitor = BTreeMap::new();
     for frame in frames {
@@ -398,6 +403,138 @@ pub fn finish_window(app: AppHandle, index: u32, x: i32, y: i32) -> Result<(), S
 
 #[tauri::command]
 pub fn cancel_region(app: AppHandle) -> Result<(), String> {
+    close_overlays_and_clear(&app)
+}
+
+/* --- Recording selection (batch 4) -------------------------------------- */
+
+/// Region chosen in record mode: records that monitor region.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub fn finish_record_region(
+    app: AppHandle,
+    index: u32,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    audio: AudioMode,
+    fps: u32,
+) -> Result<(), String> {
+    let target = app
+        .state::<CaptureState>()
+        .with(|session| {
+            let monitor = session
+                .monitors
+                .iter()
+                .find(|monitor| monitor.index == index)
+                .ok_or(CaptureError::UnknownMonitor(index))?;
+            let frame = Rect::new(0, 0, monitor.rect.width, monitor.rect.height);
+            let clipped = geometry::intersect(
+                Rect::new(x, y, width.max(1), height.max(1)),
+                frame,
+            )
+            .ok_or(CaptureError::EmptySelection)?;
+            Ok(Target::Region {
+                index,
+                width: monitor.rect.width,
+                height: monitor.rect.height,
+                crop: clip_crop(
+                    (monitor.rect.width, monitor.rect.height),
+                    Crop {
+                        x: u32::try_from(clipped.x).unwrap_or(0),
+                        y: u32::try_from(clipped.y).unwrap_or(0),
+                        width: clipped.width,
+                        height: clipped.height,
+                    },
+                ),
+            })
+        })
+        .map_err(|err| err.to_string())?;
+
+    close_overlays_and_clear(&app)?;
+    crate::record::start(&app, target, audio, fps)
+}
+
+/// Window clicked in record mode: records the part of it inside the clicked monitor.
+#[tauri::command]
+pub fn finish_record_window(
+    app: AppHandle,
+    index: u32,
+    x: i32,
+    y: i32,
+    audio: AudioMode,
+    fps: u32,
+) -> Result<(), String> {
+    let target = app
+        .state::<CaptureState>()
+        .with(|session| {
+            let monitor = session
+                .monitors
+                .iter()
+                .find(|monitor| monitor.index == index)
+                .ok_or(CaptureError::UnknownMonitor(index))?;
+            let window_rect = window::hit_test(
+                &session.windows,
+                monitor.rect.x + x,
+                monitor.rect.y + y,
+            )
+            .ok_or_else(|| CaptureError::System("no hay ninguna ventana en ese punto".into()))?
+            .rect;
+            let overlap = geometry::intersect(window_rect, monitor.rect)
+                .ok_or(CaptureError::EmptySelection)?;
+            Ok(Target::Region {
+                index,
+                width: monitor.rect.width,
+                height: monitor.rect.height,
+                crop: clip_crop(
+                    (monitor.rect.width, monitor.rect.height),
+                    Crop {
+                        x: u32::try_from(overlap.x - monitor.rect.x).unwrap_or(0),
+                        y: u32::try_from(overlap.y - monitor.rect.y).unwrap_or(0),
+                        width: overlap.width,
+                        height: overlap.height,
+                    },
+                ),
+            })
+        })
+        .map_err(|err| err.to_string())?;
+
+    close_overlays_and_clear(&app)?;
+    crate::record::start(&app, target, audio, fps)
+}
+
+/// `F` in the record overlay: records the whole monitor.
+#[tauri::command]
+pub fn finish_record_fullscreen(
+    app: AppHandle,
+    index: u32,
+    audio: AudioMode,
+    fps: u32,
+) -> Result<(), String> {
+    let target = app
+        .state::<CaptureState>()
+        .with(|session| {
+            let monitor = session
+                .monitors
+                .iter()
+                .find(|monitor| monitor.index == index)
+                .ok_or(CaptureError::UnknownMonitor(index))?;
+            Ok(Target::Monitor {
+                index,
+                width: monitor.rect.width,
+                height: monitor.rect.height,
+            })
+        })
+        .map_err(|err| err.to_string())?;
+
+    close_overlays_and_clear(&app)?;
+    crate::record::start(&app, target, audio, fps)
+}
+
+/// Esc in the record overlay: no recording, just close.
+#[tauri::command]
+pub fn cancel_record_selection(app: AppHandle) -> Result<(), String> {
     close_overlays_and_clear(&app)
 }
 

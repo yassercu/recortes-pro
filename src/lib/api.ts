@@ -50,7 +50,7 @@ export const setCaptureDelay = (seconds: number): Promise<void> =>
 
 /* --- Captures (batch 2) ------------------------------------------------- */
 
-export type CaptureMode = "region" | "window" | "fullscreen";
+export type CaptureMode = "region" | "window" | "fullscreen" | "record";
 
 /** `both` saves (and copies when enabled), `copy`/`save` override the settings. */
 export type CaptureIntent = "both" | "copy" | "save";
@@ -189,3 +189,62 @@ export const saveEdited = (
   }
   return invoke<CaptureRecord>("save_edited", png, { headers });
 };
+
+/* --- Recording (batch 4) ------------------------------------------------ */
+
+/** Mirrors `record::RecordingInfo`. */
+export interface RecordingInfo {
+  recording: boolean;
+  paused: boolean;
+  path: string | null;
+  audio: AudioMode;
+  fps: number;
+  elapsedSeconds: number;
+}
+
+/** Payload pushed to the thumbnail window when a recording finishes. */
+export interface VideoPayload {
+  path: string;
+  name: string;
+}
+
+export const finishRecordRegion = (
+  index: number,
+  rect: Rect,
+  audio: AudioMode,
+  fps: number,
+): Promise<void> => invoke<void>("finish_record_region", { index, ...rect, audio, fps });
+
+export const finishRecordWindow = (
+  index: number,
+  x: number,
+  y: number,
+  audio: AudioMode,
+  fps: number,
+): Promise<void> => invoke<void>("finish_record_window", { index, x, y, audio, fps });
+
+export const finishRecordFullscreen = (
+  index: number,
+  audio: AudioMode,
+  fps: number,
+): Promise<void> => invoke<void>("finish_record_fullscreen", { index, audio, fps });
+
+export const cancelRecordSelection = (): Promise<void> =>
+  invoke<void>("cancel_record_selection");
+
+export const getRecordingState = (): Promise<RecordingInfo> =>
+  invoke<RecordingInfo>("get_recording_state");
+
+export const pauseRecording = (): Promise<void> => invoke<void>("pause_recording");
+
+export const resumeRecording = (): Promise<void> => invoke<void>("resume_recording");
+
+export const stopRecording = (): Promise<void> => invoke<void>("stop_recording");
+
+export const cancelRecording = (): Promise<void> => invoke<void>("cancel_recording");
+
+export const playRecording = (path: string): Promise<void> =>
+  invoke<void>("play_recording", { path });
+
+export const revealRecording = (path: string): Promise<void> =>
+  invoke<void>("reveal_recording", { path });
