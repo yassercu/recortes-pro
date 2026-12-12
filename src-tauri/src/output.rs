@@ -232,23 +232,28 @@ pub(crate) fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, OutputError> {
     Ok(buffer)
 }
 
-fn show_thumbnail(app: &AppHandle, record: &CaptureRecord) -> Result<(), OutputError> {
+/// Opens (or repositions) the floating `"thumb"` window on the monitor under the cursor.
+pub(crate) fn open_thumb_window(app: &AppHandle) -> Result<(), OutputError> {
     let (x, y) = thumbnail_position(app);
     let window = match app.get_webview_window("thumb") {
         Some(window) => window,
-        None => WebviewWindowBuilder::new(app, "thumb", WebviewUrl::App("thumb.html".into()))
-            .title("guiño — miniatura")
-            .inner_size(f64::from(THUMB_WIDTH), f64::from(THUMB_HEIGHT))
-            .decorations(false)
-            .transparent(true)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .shadow(false)
-            .resizable(false)
-            .focused(false)
-            .visible(false)
-            .build()
-            .map_err(|err| OutputError::Window(err.to_string()))?,
+        None => {
+            let window = WebviewWindowBuilder::new(app, "thumb", WebviewUrl::App("thumb.html".into()))
+                .title("guiño — miniatura")
+                .inner_size(f64::from(THUMB_WIDTH), f64::from(THUMB_HEIGHT))
+                .decorations(false)
+                .transparent(true)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .shadow(false)
+                .resizable(false)
+                .focused(false)
+                .visible(false)
+                .build()
+                .map_err(|err| OutputError::Window(err.to_string()))?;
+            crate::winutil::exclude_from_capture(&window);
+            window
+        }
     };
 
     window
@@ -257,7 +262,11 @@ fn show_thumbnail(app: &AppHandle, record: &CaptureRecord) -> Result<(), OutputE
     window
         .set_size(PhysicalSize::new(THUMB_WIDTH, THUMB_HEIGHT))
         .map_err(|err| OutputError::Window(err.to_string()))?;
-    window.show().map_err(|err| OutputError::Window(err.to_string()))?;
+    window.show().map_err(|err| OutputError::Window(err.to_string()))
+}
+
+fn show_thumbnail(app: &AppHandle, record: &CaptureRecord) -> Result<(), OutputError> {
+    open_thumb_window(app)?;
     app.emit_to("thumb", "thumb-update", record)
         .map_err(|err| OutputError::Window(err.to_string()))
 }

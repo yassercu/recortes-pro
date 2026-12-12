@@ -111,13 +111,6 @@ function wire(): void {
       .finally(closeSelf);
   });
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeSelf();
-    }
-  });
-
   void listen<RecordingInfo>("recording-state", (event) => applyState(event.payload)).catch(
     (error: unknown) => logError("escuchar recording-state", error),
   );

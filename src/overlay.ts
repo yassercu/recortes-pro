@@ -840,7 +840,8 @@ function onKeyDown(event: KeyboardEvent): void {
 function wire(): void {
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerdown", onPointerDown);
-  canvas.addEventListener("pointerup", onPointerUp);  canvas.addEventListener("pointerleave", () => {
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointerleave", () => {
     magnifier.hidden = true;
     magnifierInfo.style.display = "none";
   });

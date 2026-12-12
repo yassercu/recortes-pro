@@ -207,11 +207,13 @@ impl GraphicsCaptureApiHandler for Recorder {
         let delta = target
             .saturating_sub(self.audio_frames_sent)
             .min(u64::from(TARGET_RATE));
-        self.audio_frames_sent += delta;
-        let bytes = self.flags.audio.take(delta as usize);
-        encoder
-            .send_audio_buffer(&bytes, 0)
-            .map_err(|err| RecordError::Encoder(err.to_string()))?;
+        if delta > 0 {
+            self.audio_frames_sent += delta;
+            let bytes = self.flags.audio.take(delta as usize);
+            encoder
+                .send_audio_buffer(&bytes, 0)
+                .map_err(|err| RecordError::Encoder(err.to_string()))?;
+        }
 
         Ok(())
     }
@@ -259,7 +261,8 @@ pub fn clip_crop(source: (u32, u32), crop: Crop) -> Crop {
     Crop { x, y, width, height }
 }
 
-/// Copies a BGRA sub-rectangle out of a no-padding frame buffer.
+/// Copies a BGRA sub-rectangle out of a top-down no-padding frame buffer, flipping rows
+/// to bottom-up order as expected by `VideoEncoder::send_frame_buffer` (Media Foundation).
 pub fn crop_bgra_rows(source: &[u8], size: (u32, u32), crop: Crop) -> Result<Vec<u8>, RecordError> {
     let (source_width, source_height) = size;
     let crop = clip_crop(size, crop);
@@ -284,7 +287,7 @@ pub fn crop_bgra_rows(source: &[u8], size: (u32, u32), crop: Crop) -> Result<Vec
     let line_bytes = usize::try_from(crop.width * 4).unwrap_or(0);
     let start_x = usize::try_from(crop.x * 4).unwrap_or(0);
     let mut output = Vec::with_capacity(line_bytes * usize::try_from(crop.height).unwrap_or(0));
-    for row in 0..crop.height {
+    for row in (0..crop.height).rev() {
         let offset = row_bytes * usize::try_from(crop.y + row).unwrap_or(0) + start_x;
         output.extend_from_slice(&source[offset..offset + line_bytes]);
     }
@@ -441,9 +444,11 @@ mod tests {
         let cropped = crop_bgra_rows(&source, (4, 3), Crop { x: 1, y: 1, width: 2, height: 2 })
             .expect("recorte");
         assert_eq!(cropped.len(), 2 * 2 * 4);
-        assert_eq!(&cropped[0..4], &[1, 1, 0, 255]);
-        assert_eq!(&cropped[4..8], &[2, 1, 0, 255]);
-        assert_eq!(&cropped[8..12], &[1, 2, 0, 255]);
+        // Bottom-up order for Media Foundation: y=2 row comes before y=1 row.
+        assert_eq!(&cropped[0..4], &[1, 2, 0, 255]);
+        assert_eq!(&cropped[4..8], &[2, 2, 0, 255]);
+        assert_eq!(&cropped[8..12], &[1, 1, 0, 255]);
+        assert_eq!(&cropped[12..16], &[2, 1, 0, 255]);
     }
 
     #[test]

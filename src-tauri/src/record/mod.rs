@@ -16,25 +16,18 @@ use std::time::{Duration, Instant};
 
 use chrono::Local;
 use serde::Serialize;
-use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder,
-};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::capture::geometry::Rect;
 use crate::output;
 use crate::settings::{self, AudioMode};
-use crate::winutil;
 use audio::AudioSession;
 use video::Target;
 
 /// Filename stem used for every recording (the timestamp tokens come from the template).
 const FILENAME_TEMPLATE: &str = "Grabacion_{yyyy}-{MM}-{dd}_{HH}{mm}{ss}";
-/// Size of the video toast, matching the capture thumbnail.
-const THUMB_WIDTH: u32 = 300;
-const THUMB_HEIGHT: u32 = 200;
-const THUMB_MARGIN: i32 = 16;
 
 /// Session shared with the commands.
 #[derive(Default)]
@@ -356,35 +349,6 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_else(|| path.to_string_lossy().into_owned())
 }
 
-fn thumbnail_position(app: &AppHandle) -> (i32, i32) {
-    let monitors: Vec<Rect> = app
-        .available_monitors()
-        .unwrap_or_default()
-        .iter()
-        .map(|monitor| {
-            Rect::new(
-                monitor.position().x,
-                monitor.position().y,
-                monitor.size().width,
-                monitor.size().height,
-            )
-        })
-        .collect();
-    let index = app
-        .cursor_position()
-        .ok()
-        .and_then(|cursor| {
-            crate::capture::geometry::monitor_at(&monitors, cursor.x as i32, cursor.y as i32)
-        })
-        .unwrap_or(0);
-    let rect = monitors
-        .get(index)
-        .copied()
-        .or_else(|| monitors.first().copied())
-        .unwrap_or_else(|| Rect::new(0, 0, 1920, 1080));
-    crate::capture::geometry::place_bottom_right(rect, (THUMB_WIDTH, THUMB_HEIGHT), THUMB_MARGIN)
-}
-
 /// Payload pushed to the thumbnail window when a recording finishes.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -395,34 +359,7 @@ pub struct VideoPayload {
 
 /// Shows the toast with "Abrir carpeta" / "Reproducir" for a finished recording.
 fn show_video_thumbnail(app: &AppHandle, path: &Path) -> Result<(), String> {
-    let (x, y) = thumbnail_position(app);
-    let window = match app.get_webview_window("thumb") {
-        Some(window) => window,
-        None => {
-            let window = WebviewWindowBuilder::new(app, "thumb", WebviewUrl::App("thumb.html".into()))
-                .title("guiño — miniatura")
-                .inner_size(f64::from(THUMB_WIDTH), f64::from(THUMB_HEIGHT))
-                .decorations(false)
-                .transparent(true)
-                .always_on_top(true)
-                .skip_taskbar(true)
-                .shadow(false)
-                .resizable(false)
-                .focused(false)
-                .visible(false)
-                .build()
-                .map_err(|err| format!("no se pudo abrir la miniatura: {err}"))?;
-            winutil::exclude_from_capture(&window);
-            window
-        }
-    };
-    window
-        .set_position(PhysicalPosition::new(x, y))
-        .map_err(|err| err.to_string())?;
-    window
-        .set_size(PhysicalSize::new(THUMB_WIDTH, THUMB_HEIGHT))
-        .map_err(|err| err.to_string())?;
-    window.show().map_err(|err| err.to_string())?;
+    output::open_thumb_window(app).map_err(|err| err.to_string())?;
 
     let payload = VideoPayload {
         path: path.to_string_lossy().into_owned(),

@@ -4,6 +4,7 @@
 //! public API is split in two: [`recognize_text`] is a pure snapshot → text conversion that
 //! a worker thread can run, and [`deliver`] adds the clipboard round-trip and the toast.
 
+use std::borrow::Cow;
 use std::future::{Future, IntoFuture};
 use std::sync::Arc;
 use std::task::{Context, Poll, Wake, Waker};
@@ -109,13 +110,18 @@ pub fn recognize_text(image: &RgbaImage) -> Result<Recognized, OcrError> {
     let limit = OcrEngine::MaxImageDimension().unwrap_or(2600).max(64);
 
     let (width, height) = fit_within(image.width(), image.height(), limit);
-    let prepared = if width == image.width() && height == image.height() {
-        image.clone()
+    let prepared: Cow<'_, RgbaImage> = if width == image.width() && height == image.height() {
+        Cow::Borrowed(image)
     } else {
-        image::imageops::resize(image, width, height, image::imageops::FilterType::Triangle)
+        Cow::Owned(image::imageops::resize(
+            image,
+            width,
+            height,
+            image::imageops::FilterType::Triangle,
+        ))
     };
 
-    let bitmap = to_software_bitmap(&prepared)?;
+    let bitmap = to_software_bitmap(prepared.as_ref())?;
     let operation = engine
         .RecognizeAsync(&bitmap)
         .map_err(|err| OcrError::Windows(err.message()))?;

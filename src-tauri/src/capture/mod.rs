@@ -487,9 +487,13 @@ pub fn get_overlay_frame(app: AppHandle, index: u32) -> Result<Response, String>
         .with(|session| {
             let frame = session.frames.get(&index).ok_or(CaptureError::UnknownMonitor(index))?;
             let mut buffer = Vec::new();
-            image::codecs::png::PngEncoder::new(&mut buffer)
-                .write_image(frame.as_raw(), frame.width(), frame.height(), image::ExtendedColorType::Rgba8)
-                .map_err(|err| CaptureError::System(err.to_string()))?;
+            image::codecs::png::PngEncoder::new_with_quality(
+                &mut buffer,
+                image::codecs::png::CompressionType::Fast,
+                image::codecs::png::FilterType::NoFilter,
+            )
+            .write_image(frame.as_raw(), frame.width(), frame.height(), image::ExtendedColorType::Rgba8)
+            .map_err(|err| CaptureError::System(err.to_string()))?;
             Ok(buffer)
         })
         .map_err(|err| err.to_string())?;
