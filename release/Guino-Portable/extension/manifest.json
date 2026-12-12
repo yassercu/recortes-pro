@@ -27,26 +27,26 @@
   "commands": {
     "_execute_action": {
       "suggested_key": {
-        "default": "Ctrl+Shift+Y",
-        "mac": "Command+Shift+Y"
+        "default": "Ctrl+Shift+G",
+        "mac": "Command+Shift+G"
       },
       "description": "Abrir el lanzador de guiño"
     },
     "capture-region": {
       "suggested_key": {
-        "default": "Alt+Shift+R"
+        "default": "Alt+Shift+C"
       },
       "description": "Capturar región"
     },
     "capture-window": {
       "suggested_key": {
-        "default": "Alt+Shift+W"
+        "default": "Alt+Shift+V"
       },
       "description": "Capturar ventana"
     },
     "capture-fullscreen": {
       "suggested_key": {
-        "default": "Alt+Shift+F"
+        "default": "Alt+Shift+T"
       },
       "description": "Capturar pantalla completa"
     },

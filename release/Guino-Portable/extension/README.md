@@ -26,10 +26,10 @@ ID (la carpeta `extension/` se copia a `%LOCALAPPDATA%\RecortesPro\extension`).
 
 | Acción              | Atajo sugerido   |
 | ------------------- | ---------------- |
-| Abrir el lanzador   | `Ctrl+Shift+Y`   |
-| Capturar región     | `Alt+Shift+R`    |
-| Capturar ventana    | `Alt+Shift+W`    |
-| Pantalla completa   | `Alt+Shift+F`    |
+| Abrir el lanzador   | `Ctrl+Shift+G`   |
+| Capturar región     | `Alt+Shift+C`    |
+| Capturar ventana    | `Alt+Shift+V`    |
+| Pantalla completa   | `Alt+Shift+T`    |
 | Grabar (iniciar/parar) | sin atajo asignado |
 
 Chrome solo permite **4 atajos sugeridos** por extensión, por eso "Grabar" llega
