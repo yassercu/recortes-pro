@@ -1,4 +1,4 @@
-<!-- lastCommit: 72e873e | lastHarness: opencode | updatedAt: 2026-12-12T01:15:08.134Z -->
+<!-- lastCommit: b467c2d | lastHarness: opencode | updatedAt: 2026-12-12T01:33:03.520Z -->
 
 # Estado — recortes-pro
 
@@ -7,31 +7,32 @@ App de escritorio Windows (Tauri 2 + Rust + Vite/TS) para capturar pantalla, ano
 hacer OCR y grabar MP4 con audio, con barra flotante, bandeja y atajos globales.
 
 ## Fase
-Lotes 1–6 implementados + rebrand a `guiño`; v0.1.2 publicada en GitHub
-(`yassercu/recortes-pro`, release v0.1.2 con instalador NSIS y portable). v0.1.3 en el árbol
-(sin empaquetar): atajos globales con mnemónicos en español (S mostrar, C capturar región,
-V ventana, T toda la pantalla, G grabar, P parar), atajo dedicado de parar grabación y menú +
-tooltip de bandeja que muestran los atajos. Queda QA manual de GUI, firma de código y
-publicación en la Web Store.
+Lotes 1–6 implementados + rebrand a `guiño`; v0.1.3 publicada en GitHub
+(`yassercu/recortes-pro`, release v0.1.3 con instalador NSIS y portable): atajos globales con
+mnemónicos en español (S mostrar, C capturar región, V ventana, T toda la pantalla, G grabar,
+P parar), atajo dedicado de parar grabación y menú + tooltip de bandeja que muestran los atajos.
+Queda QA manual de GUI, firma de código y publicación en la Web Store.
 
 ## Trabajo en curso (SIN COMMIT)
-Nada pendiente. El commit de 0.1.3 incluye: campo `hotkeyStopRecording` (serde default),
+Nada pendiente. v0.1.3 incluye: campo `hotkeyStopRecording` (serde default),
 `Settings::migrate_hotkeys()` en `load()` (solo si los cinco atajos siguen siendo los antiguos
 S/R/W/F/V), `Action::StopRecording` → `record::stop_only` (hilo propio, no-op si no graba),
 registro del sexto atajo, etiquetas del menú de bandeja con el atajo, `tray::refresh` desde
 `save_settings`, tooltip multilínea (`tooltip_for`, 116 caracteres con los valores por defecto,
 límite Windows 127), fila nueva en Ajustes, combos sugeridos de la extensión (C/V/T/G) y docs.
+Verificado: clippy `-D warnings`, 121 tests Rust, tsc, 28 tests Vitest, `tauri build` en verde;
+runtime: proceso `guino`, título `guiño`. Ojo al disco: liberar `target/debug` antes de builds
+grandes si baja de ~14 GB libres.
 
 ## SIGUIENTE PASO
-1. Empaquetar 0.1.3 (`npx tauri build`) y publicar el release con el instalador NSIS y el portable.
-2. QA manual en Windows 11: primer arranque (wizard), detección real de navegadores,
+1. QA manual en Windows 11: primer arranque (wizard), detección real de navegadores,
    `install_extension` (copia a `%LOCALAPPDATA%\RecortesPro\extension` + portapapeles) y
    `set_protocol_policy` en Chrome/Edge/Brave (debe desaparecer el aviso de `guino://`).
-3. Verificar en caliente el tooltip de la bandeja (cabe en 127 caracteres) y que Parar grabación
-   no arranca una grabación cuando no hay ninguna.
-4. Firmar el instalador (certificado de código) antes de distribuirlo.
-5. Publicar la extensión en Chrome Web Store o documentar la carga descomprimida definitiva.
-6. Opcional: renombrar el repo en GitHub (`recortes-pro` → `guino`) y sacar `release/` del
+2. Verificar en caliente el tooltip de la bandeja y que Parar grabación no arranca una grabación
+   cuando no hay ninguna.
+3. Firmar el instalador (certificado de código) antes de distribuirlo.
+4. Publicar la extensión en Chrome Web Store o documentar la carga descomprimida definitiva.
+5. Opcional: renombrar el repo en GitHub (`recortes-pro` → `guino`) y sacar `release/` del
    historial git si se quiere un repo ligero.
 
 ## No tocar sin leer
