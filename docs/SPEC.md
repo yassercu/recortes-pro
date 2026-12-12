@@ -43,7 +43,7 @@ recortes-pro/
 5. Pin: frameless always-on-top image window, drag, wheel zoom, opacity, close with Esc/double-click.
 6. OCR: Windows.Media.Ocr → text copied to clipboard + notification; error message if no OCR language pack.
 7. Recording: region/monitor/window to MP4 H.264 (windows-capture VideoEncoder), audio none/system (WASAPI loopback via cpal)/mic/both (mixed), 30/60 fps, small recording control bar (timer, pause?, stop) excluded from capture where possible.
-8. Global hotkeys (configurable, defaults): `Ctrl+Alt+S` show toolbar, `Ctrl+Alt+R` region, `Ctrl+Alt+W` window, `Ctrl+Alt+F` fullscreen, `Ctrl+Alt+V` start/stop recording. Avoid PrintScreen and Win+Shift+S.
+8. Global hotkeys (configurable, defaults): `Ctrl+Alt+S` show toolbar, `Ctrl+Alt+C` region, `Ctrl+Alt+V` window, `Ctrl+Alt+T` fullscreen, `Ctrl+Alt+G` start/stop recording, `Ctrl+Alt+P` stop recording. Avoid PrintScreen and Win+Shift+S.
 9. Settings: hotkeys (capture key combo UI), save folder, filename template, format PNG/JPG, copy-to-clipboard, show thumbnail, sound, autostart, default audio mode, fps, theme accent; persisted with tauri-plugin-store (`settings.json`).
 10. Tray icon (menu: capture modes, record, settings, quit). Single instance. Autostart optional.
 11. Deep link `guino://capture?mode=region|window|fullscreen|record|toolbar` via tauri-plugin-deep-link + single-instance (features=["deep-link"]); validate scheme. Legacy `recortes://` stays registered and accepted for v0.1.0 shortcuts.

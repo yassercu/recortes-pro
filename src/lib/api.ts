@@ -10,6 +10,7 @@ export interface Settings {
   hotkeyCaptureWindow: string;
   hotkeyCaptureFullscreen: string;
   hotkeyToggleRecording: string;
+  hotkeyStopRecording: string;
   saveFolder: string;
   filenameTemplate: string;
   imageFormat: ImageFormat;
@@ -30,6 +31,7 @@ export type ActionName =
   | "captureWindow"
   | "captureFullscreen"
   | "toggleRecording"
+  | "stopRecording"
   | "openSettings";
 
 export const getSettings = (): Promise<Settings> => invoke<Settings>("get_settings");

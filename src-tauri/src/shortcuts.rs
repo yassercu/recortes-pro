@@ -27,12 +27,13 @@ pub fn register_all(app: &AppHandle, settings: &Settings) -> Result<(), String> 
     let manager = app.global_shortcut();
     manager.unregister_all().map_err(|err| err.to_string())?;
 
-    let bindings: [(&str, Action); 5] = [
+    let bindings: [(&str, Action); 6] = [
         (settings.hotkey_show_toolbar.as_str(), Action::ShowToolbar),
         (settings.hotkey_capture_region.as_str(), Action::CaptureRegion),
         (settings.hotkey_capture_window.as_str(), Action::CaptureWindow),
         (settings.hotkey_capture_fullscreen.as_str(), Action::CaptureFullscreen),
         (settings.hotkey_toggle_recording.as_str(), Action::ToggleRecording),
+        (settings.hotkey_stop_recording.as_str(), Action::StopRecording),
     ];
 
     let mut registered: Vec<(Shortcut, Action)> = Vec::new();

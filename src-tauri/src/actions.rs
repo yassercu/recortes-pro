@@ -16,6 +16,7 @@ pub enum Action {
     CaptureWindow,
     CaptureFullscreen,
     ToggleRecording,
+    StopRecording,
     OpenSettings,
 }
 
@@ -49,6 +50,7 @@ pub fn dispatch(app: &AppHandle, action: Action) -> Result<(), String> {
             capture::request(app, CaptureMode::Fullscreen).map_err(|err| err.to_string())
         }
         Action::ToggleRecording => crate::record::toggle(app),
+        Action::StopRecording => crate::record::stop_only(app),
     }
 }
 

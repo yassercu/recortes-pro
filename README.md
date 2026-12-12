@@ -50,15 +50,18 @@ Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetr�
 | Acción                    | Atajo por defecto |
 | ------------------------- | ----------------- |
 | Mostrar la barra          | `Ctrl+Alt+S`      |
-| Capturar región           | `Ctrl+Alt+R`      |
-| Capturar ventana          | `Ctrl+Alt+W`      |
-| Pantalla completa         | `Ctrl+Alt+F`      |
-| Grabar / detener          | `Ctrl+Alt+V`      |
+| Capturar región           | `Ctrl+Alt+C`      |
+| Capturar ventana          | `Ctrl+Alt+V`      |
+| Pantalla completa         | `Ctrl+Alt+T`      |
+| Grabar / detener          | `Ctrl+Alt+G`      |
+| Parar grabación           | `Ctrl+Alt+P`      |
 | Ocultar la barra          | `Esc`             |
 
 Todos se pueden cambiar en **Ajustes → Atajos globales** (haz clic en el atajo y pulsa la
-combinación). Dentro del navegador, la extensión sugiere `Alt+Shift+R/W/F` y `Ctrl+Shift+Y`;
-se reasignan en `chrome://extensions/shortcuts`.
+combinación). El menú de la bandeja muestra cada atajo junto a su acción, y el tooltip del
+icono de la bandeja (al pasar el ratón) lista los seis atajos. Dentro del navegador, la
+extensión sugiere `Alt+Shift+C/V/T` y `Ctrl+Shift+G`; se reasignan en
+`chrome://extensions/shortcuts`.
 
 ## Extensión de navegador
 

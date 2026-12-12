@@ -38,6 +38,7 @@ pub struct Settings {
     pub hotkey_capture_window: String,
     pub hotkey_capture_fullscreen: String,
     pub hotkey_toggle_recording: String,
+    pub hotkey_stop_recording: String,
     pub save_folder: String,
     pub filename_template: String,
     pub image_format: ImageFormat,
@@ -62,10 +63,11 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             hotkey_show_toolbar: "Ctrl+Alt+S".into(),
-            hotkey_capture_region: "Ctrl+Alt+R".into(),
-            hotkey_capture_window: "Ctrl+Alt+W".into(),
-            hotkey_capture_fullscreen: "Ctrl+Alt+F".into(),
-            hotkey_toggle_recording: "Ctrl+Alt+V".into(),
+            hotkey_capture_region: "Ctrl+Alt+C".into(),
+            hotkey_capture_window: "Ctrl+Alt+V".into(),
+            hotkey_capture_fullscreen: "Ctrl+Alt+T".into(),
+            hotkey_toggle_recording: "Ctrl+Alt+G".into(),
+            hotkey_stop_recording: "Ctrl+Alt+P".into(),
             save_folder: default_save_folder(),
             filename_template: "Captura_{yyyy}-{MM}-{dd}_{HH}{mm}{ss}".into(),
             image_format: ImageFormat::Png,
@@ -105,6 +107,7 @@ impl Settings {
             &mut self.hotkey_capture_window,
             &mut self.hotkey_capture_fullscreen,
             &mut self.hotkey_toggle_recording,
+            &mut self.hotkey_stop_recording,
         ] {
             *hotkey = hotkey.trim().to_string();
         }
@@ -115,6 +118,7 @@ impl Settings {
             (defaults.hotkey_capture_window, &mut self.hotkey_capture_window),
             (defaults.hotkey_capture_fullscreen, &mut self.hotkey_capture_fullscreen),
             (defaults.hotkey_toggle_recording, &mut self.hotkey_toggle_recording),
+            (defaults.hotkey_stop_recording, &mut self.hotkey_stop_recording),
         ];
         for (fallback, hotkey) in hotkey_defaults {
             if hotkey.is_empty() {
@@ -122,6 +126,31 @@ impl Settings {
             }
         }
         self
+    }
+
+    /// Rewrites the 0.1.2 default hotkeys with the Spanish-mnemonic set from 0.1.3.
+    ///
+    /// Only runs when *all five* old defaults are untouched, so a user who customised any
+    /// of them keeps their own combinations. The stop key needs no migration: it is a new
+    /// field and `#[serde(default)]` already filled it from [`Default`].
+    fn migrate_hotkeys(&mut self) {
+        const OLD_DEFAULTS: [&str; 5] =
+            ["Ctrl+Alt+S", "Ctrl+Alt+R", "Ctrl+Alt+W", "Ctrl+Alt+F", "Ctrl+Alt+V"];
+        let current = [
+            self.hotkey_show_toolbar.as_str(),
+            self.hotkey_capture_region.as_str(),
+            self.hotkey_capture_window.as_str(),
+            self.hotkey_capture_fullscreen.as_str(),
+            self.hotkey_toggle_recording.as_str(),
+        ];
+        if current != OLD_DEFAULTS {
+            return;
+        }
+        let defaults = Self::default();
+        self.hotkey_capture_region = defaults.hotkey_capture_region;
+        self.hotkey_capture_window = defaults.hotkey_capture_window;
+        self.hotkey_capture_fullscreen = defaults.hotkey_capture_fullscreen;
+        self.hotkey_toggle_recording = defaults.hotkey_toggle_recording;
     }
 }
 
@@ -135,13 +164,14 @@ fn is_hex_color(value: &str) -> bool {
 /// Loads settings, falling back to defaults when the store is missing or corrupt.
 pub fn load(app: &AppHandle) -> Result<Settings, String> {
     let store = app.store(STORE_FILE).map_err(|err| err.to_string())?;
-    let settings = match store.get(STORE_KEY) {
+    let mut settings = match store.get(STORE_KEY) {
         Some(value) => serde_json::from_value(value.clone()).unwrap_or_else(|err| {
             eprintln!("[settings] settings.json inválido, se usan los valores por defecto: {err}");
             Settings::default()
         }),
         None => Settings::default(),
     };
+    settings.migrate_hotkeys();
     Ok(settings.sanitized())
 }
 
@@ -170,6 +200,8 @@ pub fn save_settings(app: AppHandle, settings: Settings) -> Result<Settings, Str
     if let Err(err) = crate::apply_autostart(&app, saved.autostart) {
         eprintln!("[autostart] {err}");
     }
+    // Tray labels and tooltip quote the hotkeys, so they follow the save too.
+    crate::tray::refresh(&app, &saved);
     // Let the toolbar pick up hotkey/accent changes immediately.
     if let Err(err) = app.emit("settings-changed", &saved) {
         eprintln!("[settings] no se pudo notificar el cambio: {err}");
@@ -184,8 +216,12 @@ mod tests {
     #[test]
     fn defaults_match_spec() {
         let settings = Settings::default();
-        assert_eq!(settings.hotkey_capture_region, "Ctrl+Alt+R");
-        assert_eq!(settings.hotkey_toggle_recording, "Ctrl+Alt+V");
+        assert_eq!(settings.hotkey_show_toolbar, "Ctrl+Alt+S");
+        assert_eq!(settings.hotkey_capture_region, "Ctrl+Alt+C");
+        assert_eq!(settings.hotkey_capture_window, "Ctrl+Alt+V");
+        assert_eq!(settings.hotkey_capture_fullscreen, "Ctrl+Alt+T");
+        assert_eq!(settings.hotkey_toggle_recording, "Ctrl+Alt+G");
+        assert_eq!(settings.hotkey_stop_recording, "Ctrl+Alt+P");
         assert_eq!(settings.fps, 30);
         assert_eq!(settings.image_format, ImageFormat::Png);
         assert!(settings.copy_to_clipboard);
@@ -255,12 +291,12 @@ mod tests {
     fn sanitize_repairs_blank_templates_and_trims_hotkeys() {
         let settings = Settings {
             filename_template: "   ".into(),
-            hotkey_capture_region: "  Ctrl+Alt+R  ".into(),
+            hotkey_capture_region: "  Ctrl+Alt+C  ".into(),
             ..Settings::default()
         }
         .sanitized();
         assert_eq!(settings.filename_template, Settings::default().filename_template);
-        assert_eq!(settings.hotkey_capture_region, "Ctrl+Alt+R");
+        assert_eq!(settings.hotkey_capture_region, "Ctrl+Alt+C");
     }
 
     /// An empty hotkey after trimming leaves the action without any shortcut:
@@ -270,11 +306,68 @@ mod tests {
         let settings = Settings {
             hotkey_show_toolbar: "".into(),
             hotkey_capture_region: "   ".into(),
+            hotkey_stop_recording: "".into(),
             ..Settings::default()
         }
         .sanitized();
         assert_eq!(settings.hotkey_show_toolbar, "Ctrl+Alt+S");
-        assert_eq!(settings.hotkey_capture_region, "Ctrl+Alt+R");
+        assert_eq!(settings.hotkey_capture_region, "Ctrl+Alt+C");
+        assert_eq!(settings.hotkey_stop_recording, "Ctrl+Alt+P");
+    }
+
+    /// Settings written by 0.1.2: no `hotkeyStopRecording` key, old default combos.
+    const OLD_DEFAULTS_JSON: &str = r#"{
+        "hotkeyShowToolbar": "Ctrl+Alt+S",
+        "hotkeyCaptureRegion": "Ctrl+Alt+R",
+        "hotkeyCaptureWindow": "Ctrl+Alt+W",
+        "hotkeyCaptureFullscreen": "Ctrl+Alt+F",
+        "hotkeyToggleRecording": "Ctrl+Alt+V",
+        "fps": 60
+    }"#;
+
+    #[test]
+    fn json_without_stop_field_uses_default_stop_hotkey() {
+        let settings: Settings = serde_json::from_str(OLD_DEFAULTS_JSON).expect("deserializa");
+        assert_eq!(settings.hotkey_stop_recording, "Ctrl+Alt+P");
+        assert_eq!(settings.fps, 60);
+    }
+
+    #[test]
+    fn old_default_hotkeys_migrate_to_the_new_set() {
+        let mut settings: Settings = serde_json::from_str(OLD_DEFAULTS_JSON).expect("deserializa");
+        settings.migrate_hotkeys();
+        assert_eq!(settings.hotkey_show_toolbar, "Ctrl+Alt+S");
+        assert_eq!(settings.hotkey_capture_region, "Ctrl+Alt+C");
+        assert_eq!(settings.hotkey_capture_window, "Ctrl+Alt+V");
+        assert_eq!(settings.hotkey_capture_fullscreen, "Ctrl+Alt+T");
+        assert_eq!(settings.hotkey_toggle_recording, "Ctrl+Alt+G");
+        assert_eq!(settings.hotkey_stop_recording, "Ctrl+Alt+P");
+        // Unrelated values survive the migration.
+        assert_eq!(settings.fps, 60);
+    }
+
+    #[test]
+    fn migrated_settings_are_stable_and_not_reapplied() {
+        // A second pass must not touch anything: the set no longer matches the old one.
+        let mut settings = Settings::default();
+        let before = settings.clone();
+        settings.migrate_hotkeys();
+        assert_eq!(settings, before);
+    }
+
+    #[test]
+    fn customised_hotkeys_are_left_untouched_by_migration() {
+        let mut settings = Settings {
+            hotkey_capture_region: "Ctrl+Alt+9".into(),
+            hotkey_toggle_recording: "Ctrl+Shift+G".into(),
+            ..Settings::default()
+        };
+        settings.migrate_hotkeys();
+        assert_eq!(settings.hotkey_capture_region, "Ctrl+Alt+9");
+        assert_eq!(settings.hotkey_toggle_recording, "Ctrl+Shift+G");
+        // The rest of the set is not partially rewritten either.
+        assert_eq!(settings.hotkey_capture_window, "Ctrl+Alt+V");
+        assert_eq!(settings.hotkey_capture_fullscreen, "Ctrl+Alt+T");
     }
 
     #[test]

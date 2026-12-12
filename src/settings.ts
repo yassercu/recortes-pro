@@ -10,6 +10,7 @@ const HOTKEY_FIELDS = [
   "hotkeyCaptureWindow",
   "hotkeyCaptureFullscreen",
   "hotkeyToggleRecording",
+  "hotkeyStopRecording",
 ] as const;
 
 type HotkeyField = (typeof HOTKEY_FIELDS)[number];

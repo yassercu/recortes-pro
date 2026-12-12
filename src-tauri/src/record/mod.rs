@@ -250,6 +250,23 @@ pub fn toggle(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Stops the current recording without ever starting a new one.
+///
+/// Unlike [`toggle`], pressing "parar" when nothing is being recorded is a silent no-op:
+/// a dedicated stop key must not turn into an accidental recording start.
+pub fn stop_only(app: &AppHandle) -> Result<(), String> {
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        if !is_recording(&handle) {
+            return;
+        }
+        if let Err(err) = stop(&handle, false) {
+            eprintln!("[record] {err}");
+        }
+    });
+    Ok(())
+}
+
 pub fn pause(app: &AppHandle) -> Result<(), String> {
     {
         let mut guard = lock(app)?;
