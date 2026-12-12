@@ -1,4 +1,4 @@
-<!-- lastCommit: ddbbbcf | lastHarness: opencode | updatedAt: 2026-12-11T19:51:02.233Z -->
+<!-- lastCommit: 72e873e | lastHarness: opencode | updatedAt: 2026-12-12T01:15:08.134Z -->
 
 # Estado — recortes-pro
 
@@ -7,15 +7,18 @@ App de escritorio Windows (Tauri 2 + Rust + Vite/TS) para capturar pantalla, ano
 hacer OCR y grabar MP4 con audio, con barra flotante, bandeja y atajos globales.
 
 ## Fase
-Lotes 1–6 implementados + rebrand a `guiño` (v0.1.1) publicado en GitHub
-(`yassercu/recortes-pro`, release v0.1.1 con instalador NSIS y portable). Queda QA manual de
+Lotes 1–6 implementados + rebrand a `guiño`; v0.1.2 publicada en GitHub
+(`yassercu/recortes-pro`, release v0.1.2 con instalador NSIS y portable). Queda QA manual de
 GUI, firma de código y publicación en la Web Store.
 
 ## Trabajo en curso (SIN COMMIT)
-Nada. Rebrand commiteado (`4021deb`), previews de ajustes/asistente regeneradas con la marca
-nueva y artefactos 0.1.1 en `release/` (`ddbbbcf`). Verificado: clippy `-D warnings`, 114 tests
-Rust, tsc, 28 tests Vitest, build de Vite y `tauri build` en verde; runtime: proceso `guino`,
-título `guiño`, `HKCU\Software\Classes\guino` y `...\recortes` registrados.
+Nada. v0.1.2 incluye los fixes que estaban sin commitear: filas BGRA invertidas (bottom-up)
+para Media Foundation en `record/video.rs`, miniatura excluida de captura vía
+`output::open_thumb_window`, capacidades `settings`/`recbar` + permisos de diálogo, PNG rápido
+del frame del overlay, OCR con `Cow` sin clonado y quitar el cierre con Esc de la barra de
+grabación. Verificado: clippy `-D warnings`, 114 tests Rust, tsc, 28 tests Vitest, `tauri build`
+en verde; runtime: proceso `guino`, título `guiño`. Ojo al disco: `target/debug` se liberó dos
+veces (queda en ~8 GB libres tras el build release).
 
 ## SIGUIENTE PASO
 1. QA manual en Windows 11: primer arranque (wizard), detección real de navegadores,
