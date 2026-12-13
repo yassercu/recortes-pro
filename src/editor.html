@@ -45,8 +45,34 @@
         <button class="tool-btn" type="button" data-tool="blur" title="Desenfocar">
           <span class="icon" data-icon="blur"></span>
         </button>
+        <button class="tool-btn" type="button" data-tool="redact" title="Censurar">
+          <span class="icon" data-icon="censor"></span>
+        </button>
         <button class="tool-btn" type="button" data-tool="crop" title="Recortar">
           <span class="icon" data-icon="crop"></span>
+        </button>
+        <button class="tool-btn" type="button" id="btn-sticker" title="Emoji o imagen" aria-haspopup="true" aria-expanded="false">
+          <span class="icon" data-icon="sticker"></span>
+        </button>
+      </div>
+
+      <div class="sticker-popover" id="sticker-popover" role="dialog" aria-label="Emoji o imagen" hidden>
+        <div class="sticker-grid">
+          <button class="sticker-emoji" type="button" data-emoji="😀" title="Sonrisa">😀</button>
+          <button class="sticker-emoji" type="button" data-emoji="😂" title="Risa">😂</button>
+          <button class="sticker-emoji" type="button" data-emoji="👍" title="Bien">👍</button>
+          <button class="sticker-emoji" type="button" data-emoji="👎" title="Mal">👎</button>
+          <button class="sticker-emoji" type="button" data-emoji="❤️" title="Corazón">❤️</button>
+          <button class="sticker-emoji" type="button" data-emoji="⭐" title="Estrella">⭐</button>
+          <button class="sticker-emoji" type="button" data-emoji="✅" title="Hecho">✅</button>
+          <button class="sticker-emoji" type="button" data-emoji="❌" title="Error">❌</button>
+          <button class="sticker-emoji" type="button" data-emoji="⚠️" title="Atención">⚠️</button>
+          <button class="sticker-emoji" type="button" data-emoji="🔒" title="Bloqueado">🔒</button>
+          <button class="sticker-emoji" type="button" data-emoji="➡️" title="Derecha">➡️</button>
+          <button class="sticker-emoji" type="button" data-emoji="❓" title="Pregunta">❓</button>
+        </div>
+        <button class="action-btn" type="button" id="sticker-file" title="Usar una imagen del disco">
+          <span class="icon" data-icon="folder"></span>Elegir imagen…
         </button>
       </div>
 
@@ -94,7 +120,10 @@
           <span class="icon" data-icon="copy"></span>Copiar
         </button>
         <button class="action-btn action-btn--accent" type="button" id="btn-save" title="Guardar en la carpeta de capturas (Ctrl+S)">
-          <span class="icon" data-icon="save"></span>Guardar
+          <span class="icon" data-icon="save"></span><span id="save-label">Guardar</span>
+        </button>
+        <button class="action-btn" type="button" id="btn-replace" title="Sobrescribir el archivo original de la captura" hidden>
+          <span class="icon" data-icon="edit"></span>Reemplazar original
         </button>
         <button class="action-btn" type="button" id="btn-save-as" title="Guardar como…">Guardar como</button>
         <span class="editor-sep"></span>

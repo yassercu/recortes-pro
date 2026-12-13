@@ -3,6 +3,7 @@ import {
   EMPTY_STATE,
   createDragShape,
   createStepShape,
+  createStickerShape,
   createTextShape,
   findShape,
   handleAt,
@@ -164,5 +165,83 @@ describe("state", () => {
     const text = createTextShape(point, STYLE);
     expect(text.position).toEqual(point);
     expect(text.text).toBe("");
+  });
+});
+
+describe("redact and sticker shapes", () => {
+  it("creates a censor as an opaque black box", () => {
+    const shape = createDragShape("redact", { x: 10, y: 20 }, { x: 40, y: 60 }, STYLE);
+    expect(shape.kind).toBe("redact");
+    if (shape.kind === "redact") {
+      expect(shape.color).toBe("#000000");
+      expect(shape.rect).toEqual({ x: 10, y: 20, width: 30, height: 40 });
+      expect(shape.strokeWidth).toBe(STYLE.strokeWidth);
+    }
+  });
+
+  it("bounds and hits a censor by its box, never by a stroke", () => {
+    const shape = createDragShape("redact", { x: 10, y: 20 }, { x: 40, y: 60 }, STYLE);
+    expect(shapeBounds(shape)).toEqual({ x: 10, y: 20, width: 30, height: 40 });
+    expect(hitTestShape(shape, { x: 25, y: 40 })).toBe(true);
+    expect(hitTestShape(shape, { x: 10, y: 20 })).toBe(true);
+    expect(hitTestShape(shape, { x: 40, y: 60 })).toBe(true);
+    expect(hitTestShape(shape, { x: 200, y: 200 })).toBe(false);
+  });
+
+  it("translates and scales a censor like the other boxes", () => {
+    const shape = createDragShape("redact", { x: 10, y: 10 }, { x: 30, y: 30 }, STYLE);
+    const moved = translateShape(shape, { x: -5, y: 7 });
+    expect(moved.kind).toBe("redact");
+    if (moved.kind === "redact") {
+      expect(moved.rect).toEqual({ x: 5, y: 17, width: 20, height: 20 });
+    }
+
+    const scaled = scaleShape(
+      shape,
+      { x: 0, y: 0, width: 10, height: 10 },
+      { x: 0, y: 0, width: 20, height: 20 },
+    );
+    expect(scaled.kind).toBe("redact");
+    if (scaled.kind === "redact") {
+      expect(scaled.rect).toEqual({ x: 20, y: 20, width: 40, height: 40 });
+    }
+  });
+
+  it("builds a sticker with a glyph and no source", () => {
+    const rect = { x: 100, y: 50, width: 200, height: 100 };
+    const shape = createStickerShape(rect, "😀", null, STYLE);
+    expect(shape.kind).toBe("sticker");
+    expect(shape.rect).toEqual(rect);
+    expect(shape.glyph).toBe("😀");
+    expect(shape.src).toBeNull();
+    expect(shape.color).toBe(STYLE.color);
+    expect(shapeBounds(shape)).toEqual(rect);
+    expect(hitTestShape(shape, { x: 200, y: 100 })).toBe(true);
+    expect(hitTestShape(shape, { x: 900, y: 900 })).toBe(false);
+  });
+
+  it("keeps an image sticker on its box when moving and resizing", () => {
+    const shape = createStickerShape(
+      { x: 10, y: 20, width: 50, height: 25 },
+      "",
+      "asset://sticker.png",
+      STYLE,
+    );
+    const moved = translateShape(shape, { x: 5, y: -5 });
+    expect(moved.kind).toBe("sticker");
+    if (moved.kind === "sticker") {
+      expect(moved.rect).toEqual({ x: 15, y: 15, width: 50, height: 25 });
+      expect(moved.src).toBe("asset://sticker.png");
+    }
+
+    const scaled = scaleShape(
+      shape,
+      { x: 0, y: 0, width: 50, height: 25 },
+      { x: 0, y: 0, width: 100, height: 50 },
+    );
+    expect(scaled.kind).toBe("sticker");
+    if (scaled.kind === "sticker") {
+      expect(scaled.rect).toEqual({ x: 20, y: 40, width: 100, height: 50 });
+    }
   });
 });

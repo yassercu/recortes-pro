@@ -4,9 +4,11 @@
  * The window is created by the Rust side as `editor-<capture id>`; the page owns the
  * whole editing experience: tools, colours, history, zoom and the export pipeline.
  */
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { save } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import {
+  getCapturePath,
   getCapturePng,
   openPin,
   registerEdited,
@@ -18,6 +20,7 @@ import { mountIcons } from "../lib/icons";
 import { History } from "./history";
 import {
   EMPTY_STATE,
+  createStickerShape,
   createTextShape,
   findShape,
   intersectRect,
@@ -31,7 +34,7 @@ import {
   type TextShape,
   type ToolName,
 } from "./model";
-import { drawScene, renderFlattened } from "./render";
+import { drawScene, preloadSticker, renderFlattened } from "./render";
 import { ToolController, type ToolContext } from "./tools";
 
 const COLORS: readonly string[] = ["#C9F458", "#FF5A5F", "#FFD43B", "#4DA3FF", "#FFFFFF", "#000000"];
@@ -40,6 +43,10 @@ const DEFAULT_WIDTH = 4;
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 16;
 const ZOOM_STEP = 1.15;
+/** A fresh sticker spans 35 % of the image width and 18 % of its height. */
+const STICKER_WIDTH_RATIO = 0.35;
+const STICKER_HEIGHT_RATIO = 0.18;
+const STICKER_MIN_HEIGHT = 24;
 
 const HINTS: Readonly<Record<ToolName, string>> = {
   select: "Haz clic para seleccionar · arrastra para mover · Del borra",
@@ -53,6 +60,7 @@ const HINTS: Readonly<Record<ToolName, string>> = {
   step: "Haz clic para añadir un paso numerado",
   pixelate: "Arrastra sobre la zona que quieres pixelar",
   blur: "Arrastra sobre la zona que quieres desenfocar",
+  redact: "Arrastra para tapar con un bloque negro",
   crop: "Arrastra el área que quieres conservar",
 };
 
@@ -77,6 +85,10 @@ const statusSize = byId<HTMLSpanElement>("status-size");
 const statusHint = byId<HTMLSpanElement>("status-hint");
 const undoButton = byId<HTMLButtonElement>("btn-undo");
 const redoButton = byId<HTMLButtonElement>("btn-redo");
+const replaceButton = byId<HTMLButtonElement>("btn-replace");
+const saveLabel = byId<HTMLSpanElement>("save-label");
+const stickerButton = byId<HTMLButtonElement>("btn-sticker");
+const stickerPopover = byId<HTMLDivElement>("sticker-popover");
 
 const context2d = stage.getContext("2d");
 if (context2d === null) {
@@ -329,6 +341,65 @@ function cancelText(): void {
   render();
 }
 
+/* --- Stickers ----------------------------------------------------------- */
+
+/** Box for a freshly inserted sticker, centred in the image. */
+function stickerRect(): Rect {
+  const height = Math.max(STICKER_MIN_HEIGHT, Math.round(baseHeight * STICKER_HEIGHT_RATIO));
+  const width = Math.max(height, Math.round(baseWidth * STICKER_WIDTH_RATIO));
+  return {
+    x: Math.round((baseWidth - width) / 2),
+    y: Math.round((baseHeight - height) / 2),
+    width,
+    height,
+  };
+}
+
+/** Adds the sticker and leaves it selected so it can be moved or resized at once. */
+function insertSticker(glyph: string, src: string | null): void {
+  const shape = createStickerShape(stickerRect(), glyph, src, { color, strokeWidth });
+  commit(withShape(state, shape));
+  selectedId = shape.id;
+  setTool("select");
+  render();
+  toast(src === null ? "Emoji insertado" : "Imagen insertada");
+}
+
+function closeStickerPopover(): void {
+  stickerPopover.hidden = true;
+  stickerButton.setAttribute("aria-expanded", "false");
+}
+
+function toggleStickerPopover(): void {
+  if (!stickerPopover.hidden) {
+    closeStickerPopover();
+    return;
+  }
+  const bounds = stickerButton.getBoundingClientRect();
+  stickerPopover.hidden = false;
+  stickerPopover.style.left = `${Math.max(8, Math.round(bounds.left))}px`;
+  stickerPopover.style.top = `${Math.round(bounds.bottom + 6)}px`;
+  stickerButton.setAttribute("aria-expanded", "true");
+}
+
+/** Native picker → asset URL → decoded image, so the export can paint it synchronously. */
+async function pickStickerImage(): Promise<void> {
+  const picked = await open({
+    title: "Elegir imagen",
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Imágenes", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
+  });
+  const path = Array.isArray(picked) ? picked[0] : picked;
+  if (path === undefined || path === null) {
+    return;
+  }
+  const src = convertFileSrc(path);
+  await preloadSticker(src);
+  closeStickerPopover();
+  insertSticker("", src);
+}
+
 /* --- Export ------------------------------------------------------------- */
 
 async function flatten(): Promise<Uint8Array> {
@@ -359,6 +430,18 @@ async function withBusy(task: () => Promise<void>): Promise<void> {
   }
 }
 
+function saveMessage(mode: SaveMode, path: string | null): string {
+  switch (mode) {
+    case "copy":
+      return "Copiado al portapapeles";
+    case "replace":
+      return `Reemplazado: ${fileName(path)}`;
+    case "save":
+    case "saveAs":
+      return `Guardado: ${fileName(path)}`;
+  }
+}
+
 function fileName(path: string | null): string {
   if (path === null) {
     return "la imagen";
@@ -382,7 +465,7 @@ async function runSave(mode: SaveMode): Promise<void> {
       }
     }
     const record = await saveEdited(captureId, png, mode, target);
-    toast(mode === "copy" ? "Copiado al portapapeles" : `Guardado: ${fileName(record.path)}`);
+    toast(saveMessage(mode, record.path));
   });
 }
 
@@ -553,6 +636,40 @@ function wire(): void {
     }
   });
 
+  stickerButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    toggleStickerPopover();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-emoji]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const glyph = button.dataset["emoji"];
+      if (glyph === undefined) {
+        return;
+      }
+      closeStickerPopover();
+      insertSticker(glyph, null);
+    });
+  });
+
+  byId<HTMLButtonElement>("sticker-file").addEventListener("click", () => {
+    void pickStickerImage().catch((error: unknown) => {
+      logError("sticker", error);
+      toast("No se pudo cargar la imagen", true);
+    });
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (stickerPopover.hidden) {
+      return;
+    }
+    const target = event.target;
+    if (!(target instanceof Node) || stickerPopover.contains(target) || stickerButton.contains(target)) {
+      return;
+    }
+    closeStickerPopover();
+  });
+
   document.querySelectorAll<HTMLButtonElement>("[data-width]").forEach((button) => {
     button.addEventListener("click", () => {
       const value = Number(button.dataset["width"]);
@@ -567,6 +684,7 @@ function wire(): void {
   byId<HTMLButtonElement>("btn-fit").addEventListener("click", fitView);
   byId<HTMLButtonElement>("btn-copy").addEventListener("click", () => void runSave("copy"));
   byId<HTMLButtonElement>("btn-save").addEventListener("click", () => void runSave("save"));
+  replaceButton.addEventListener("click", () => void runSave("replace"));
   byId<HTMLButtonElement>("btn-save-as").addEventListener("click", () => void runSave("saveAs"));
   byId<HTMLButtonElement>("btn-pin").addEventListener("click", () => void runPinAction());
   byId<HTMLButtonElement>("btn-ocr").addEventListener("click", () => void runOcrAction());
@@ -669,6 +787,22 @@ async function loadCapture(): Promise<void> {
   statusSize.textContent = `${baseWidth} × ${baseHeight}`;
 }
 
+/** Offers "Reemplazar original" only when the capture already exists on disk. */
+async function applySaveMode(): Promise<void> {
+  let originalPath: string | null = null;
+  try {
+    originalPath = await getCapturePath(captureId);
+  } catch (error) {
+    logError("ruta de la captura", error);
+  }
+  if (originalPath === null) {
+    return;
+  }
+  replaceButton.hidden = false;
+  saveLabel.textContent = "Guardar copia";
+  replaceButton.title = `Reemplazar ${fileName(originalPath)}`;
+}
+
 async function init(): Promise<void> {
   mountIcons();
 
@@ -680,6 +814,7 @@ async function init(): Promise<void> {
   captureId = parsed;
 
   await loadCapture();
+  await applySaveMode();
   resizeCanvas();
   fitView();
   wire();

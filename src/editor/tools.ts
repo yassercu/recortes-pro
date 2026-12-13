@@ -51,7 +51,7 @@ export interface ToolContext {
   setCursor(cursor: string): void;
 }
 
-type DragKind = Exclude<ShapeKind, "text" | "step">;
+type DragKind = Exclude<ShapeKind, "text" | "step" | "sticker">;
 
 type Interaction =
   | { kind: "create"; tool: DragKind; start: Point; shape: Shape }
@@ -69,9 +69,10 @@ const DRAG_TOOLS: readonly DragKind[] = [
   "highlighter",
   "pixelate",
   "blur",
+  "redact",
 ];
 
-function isDragTool(tool: ToolName): tool is DragKind {
+function isDragTool(tool: ToolName | ShapeKind): tool is DragKind {
   return DRAG_TOOLS.includes(tool as DragKind);
 }
 
@@ -262,6 +263,7 @@ export function extendShape(shape: Shape, start: Point, point: Point): Shape {
     case "ellipse":
     case "pixelate":
     case "blur":
+    case "redact":
       return { ...shape, rect: normalizeRect(start, point) };
     case "pen":
     case "highlighter": {
@@ -283,6 +285,7 @@ function isUsable(shape: Shape): boolean {
     case "ellipse":
     case "pixelate":
     case "blur":
+    case "redact":
       return shape.rect.width >= MIN_SHAPE_SIZE && shape.rect.height >= MIN_SHAPE_SIZE;
     case "arrow":
     case "line":

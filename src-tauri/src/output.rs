@@ -1,5 +1,6 @@
 //! Post-capture pipeline: clipboard, autosave, history and the floating thumbnail (SPEC §3).
 
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -89,6 +90,8 @@ struct OutputInner {
     last: Option<CaptureRecord>,
     preview: Option<Vec<u8>>,
     history: Vec<String>,
+    /// File written for each delivered capture, so the editor can replace it in place.
+    paths: HashMap<u64, PathBuf>,
 }
 
 impl OutputState {
@@ -99,8 +102,16 @@ impl OutputState {
         if let Some(path) = &record.path {
             guard.history.insert(0, path.clone());
             guard.history.truncate(HISTORY_LIMIT);
+            guard.paths.insert(record.id, PathBuf::from(path));
         }
         Ok(())
+    }
+
+    /// Original file of a capture, or `None` when it was never written to disk.
+    #[must_use]
+    pub fn capture_path(&self, id: u64) -> Option<PathBuf> {
+        let guard = self.0.lock().ok()?;
+        guard.paths.get(&id).cloned()
     }
 }
 
@@ -404,6 +415,15 @@ pub fn get_last_capture(app: AppHandle) -> Result<Option<CaptureRecord>, String>
     Ok(guard.last.clone())
 }
 
+/// Path of the file a capture was saved to (used by the editor's "replace" mode).
+#[tauri::command]
+pub fn get_capture_path(app: AppHandle, id: u64) -> Result<Option<String>, String> {
+    Ok(app
+        .state::<OutputState>()
+        .capture_path(id)
+        .map(|path| path.to_string_lossy().into_owned()))
+}
+
 /// PNG preview of the last capture as raw bytes, or an empty buffer.
 #[tauri::command]
 pub fn get_thumb_preview(app: AppHandle) -> Result<Response, String> {
@@ -484,6 +504,25 @@ mod tests {
         assert_eq!(sanitize_filename("con.png"), "con.png_");
         assert_eq!(sanitize_filename("LPT1"), "LPT1_");
         assert_eq!(sanitize_filename("COM0"), "COM0");
+    }
+
+    #[test]
+    fn capture_path_is_empty_until_a_file_is_delivered() {
+        let state = OutputState::default();
+        assert_eq!(state.capture_path(1), None);
+        assert_eq!(state.capture_path(u64::MAX), None);
+    }
+
+    #[test]
+    fn capture_path_remembers_the_delivered_file() {
+        let state = OutputState::default();
+        let record = CaptureRecord::saved(7, (10, 10), Some(PathBuf::from("C:\\capturas\\shot.png")), false);
+        state.update(&record, Vec::new()).expect("estado libre");
+        assert_eq!(state.capture_path(7), Some(PathBuf::from("C:\\capturas\\shot.png")));
+        // A capture without a file (clipboard only) never registers a path.
+        let copy_only = CaptureRecord::saved(8, (10, 10), None, true);
+        state.update(&copy_only, Vec::new()).expect("estado libre");
+        assert_eq!(state.capture_path(8), None);
     }
 
     #[test]

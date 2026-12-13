@@ -151,6 +151,10 @@ export const getCapturePng = (id: number): Promise<ArrayBuffer> =>
 
 export const openEditor = (id: number): Promise<void> => invoke<void>("open_editor", { id });
 
+/** Original file of a capture, or `null` when it was never written to disk. */
+export const getCapturePath = (id: number): Promise<string | null> =>
+  invoke<string | null>("get_capture_path", { id });
+
 export const openPin = (id: number): Promise<void> => invoke<void>("open_pin", { id });
 
 export const runOcr = (id: number): Promise<OcrSummary> => invoke<OcrSummary>("run_ocr", { id });
@@ -164,7 +168,8 @@ export const saveCapture = (id: number): Promise<CaptureRecord> =>
 export const registerEdited = (png: Uint8Array): Promise<number> =>
   invoke<number>("register_edited", png);
 
-export type SaveMode = "copy" | "save" | "saveAs";
+/** `replace` overwrites the capture's original file (only when it has one). */
+export type SaveMode = "copy" | "save" | "saveAs" | "replace";
 
 /** Hex-encodes a path so it survives the ASCII-only IPC header channel. */
 export function encodePathHeader(path: string): string {

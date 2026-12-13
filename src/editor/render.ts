@@ -12,6 +12,7 @@ import {
   shapeBounds,
   type Rect,
   type Shape,
+  type StickerShape,
 } from "./model";
 
 /** CSS pixels per image pixel plus the image origin in CSS pixels. */
@@ -33,6 +34,7 @@ export interface Scene {
 }
 
 const FONT_STACK = '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
+const EMOJI_FONT_STACK = '"Segoe UI Emoji", "Segoe UI", system-ui, sans-serif';
 const SELECTION_COLOR = "#C9F458";
 const HANDLE_SIZE = 8;
 const HANDLE_FILL = "#14201B";
@@ -145,8 +147,75 @@ export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, scene: Sc
     case "blur":
       drawBlur(ctx, scene, shape.rect, shape.radius);
       break;
+    case "redact":
+      ctx.fillStyle = shape.color;
+      ctx.fillRect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
+      break;
+    case "sticker":
+      drawSticker(ctx, shape);
+      break;
   }
   ctx.restore();
+}
+
+/**
+ * Decoded sticker images keyed by `src`.
+ *
+ * {@link preloadSticker} fills the cache, so the export (`renderFlattened`) can draw in the
+ * same tick; until an image is loaded the shape paints nothing instead of blocking.
+ */
+const stickerImages = new Map<string, HTMLImageElement>();
+
+/** Decodes `src` once so later draws and the PNG export stay synchronous. */
+export function preloadSticker(src: string): Promise<void> {
+  if (stickerImages.has(src)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      stickerImages.set(src, image);
+      resolve();
+    };
+    image.onerror = () => {
+      reject(new Error("No se pudo cargar la imagen del sticker"));
+    };
+    image.src = src;
+  });
+}
+
+function drawSticker(ctx: CanvasRenderingContext2D, shape: StickerShape): void {
+  if (shape.src !== null) {
+    const image = stickerImages.get(shape.src);
+    if (image !== undefined) {
+      drawContained(ctx, image, shape.rect);
+    }
+    return;
+  }
+  ctx.font = `${Math.round(shape.rect.height)}px ${EMOJI_FONT_STACK}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = shape.color;
+  ctx.fillText(shape.glyph, shape.rect.x + shape.rect.width / 2, shape.rect.y + shape.rect.height / 2);
+}
+
+/** Fits `image` inside `rect` without distorting it, centred. */
+function drawContained(ctx: CanvasRenderingContext2D, image: HTMLImageElement, rect: Rect): void {
+  const naturalWidth = image.naturalWidth > 0 ? image.naturalWidth : image.width;
+  const naturalHeight = image.naturalHeight > 0 ? image.naturalHeight : image.height;
+  if (naturalWidth <= 0 || naturalHeight <= 0) {
+    return;
+  }
+  const scale = Math.min(rect.width / naturalWidth, rect.height / naturalHeight);
+  const width = naturalWidth * scale;
+  const height = naturalHeight * scale;
+  ctx.drawImage(
+    image,
+    rect.x + (rect.width - width) / 2,
+    rect.y + (rect.height - height) / 2,
+    width,
+    height,
+  );
 }
 
 function drawLine(ctx: CanvasRenderingContext2D, start: { x: number; y: number }, end: { x: number; y: number }): void {

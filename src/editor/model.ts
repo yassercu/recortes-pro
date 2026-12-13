@@ -30,9 +30,11 @@ export type ToolName =
   | "step"
   | "pixelate"
   | "blur"
+  | "redact"
   | "crop";
 
-export type ShapeKind = Exclude<ToolName, "select" | "crop">;
+/** Every paintable shape; stickers are created from the palette, not from a tool. */
+export type ShapeKind = Exclude<ToolName, "select" | "crop"> | "sticker";
 
 interface ShapeBase {
   readonly id: string;
@@ -98,6 +100,20 @@ export interface BlurShape extends ShapeBase {
   readonly radius: number;
 }
 
+/** Opaque block that hides whatever is underneath (censor). */
+export interface RedactShape extends ShapeBase {
+  readonly kind: "redact";
+  readonly rect: Rect;
+}
+
+/** Emoji or image placed over the capture; `src` wins over `glyph` when present. */
+export interface StickerShape extends ShapeBase {
+  readonly kind: "sticker";
+  readonly rect: Rect;
+  readonly glyph: string;
+  readonly src: string | null;
+}
+
 export type Shape =
   | ArrowShape
   | LineShape
@@ -108,10 +124,12 @@ export type Shape =
   | TextShape
   | StepShape
   | PixelateShape
-  | BlurShape;
+  | BlurShape
+  | RedactShape
+  | StickerShape;
 
 /** Shape kinds that are dragged out from corner to corner. */
-export type BoxKind = "rectangle" | "ellipse" | "pixelate" | "blur";
+export type BoxKind = "rectangle" | "ellipse" | "pixelate" | "blur" | "redact";
 
 /** Everything undo/redo has to restore. */
 export interface EditorState {
@@ -125,6 +143,8 @@ export const MIN_SHAPE_SIZE = 2;
 const HANDLE_HIT_RADIUS = 7;
 const DEFAULT_BLOCK = 12;
 const DEFAULT_BLUR_RADIUS = 12;
+/** Censor blocks are always fully opaque black, whatever colour the toolbar has. */
+export const REDACT_COLOR = "#000000";
 
 export type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
@@ -218,6 +238,8 @@ export function shapeBounds(shape: Shape): Rect {
       return inflateRect(shape.rect, shape.strokeWidth / 2);
     case "pixelate":
     case "blur":
+    case "redact":
+    case "sticker":
       return shape.rect;
     case "pen":
     case "highlighter": {
@@ -276,6 +298,8 @@ export function hitTestShape(shape: Shape, point: Point, tolerance = 4): boolean
     case "ellipse":
     case "pixelate":
     case "blur":
+    case "redact":
+    case "sticker":
     case "text":
     case "step":
       return pointInRect(point, inflateRect(shapeBounds(shape), tolerance));
@@ -323,6 +347,8 @@ export function translateShape(shape: Shape, delta: Point): Shape {
     case "ellipse":
     case "pixelate":
     case "blur":
+    case "redact":
+    case "sticker":
       return { ...shape, rect: { ...shape.rect, x: shape.rect.x + delta.x, y: shape.rect.y + delta.y } };
     case "pen":
     case "highlighter":
@@ -350,6 +376,8 @@ export function scaleShape(shape: Shape, from: Rect, to: Rect): Shape {
     case "ellipse":
     case "pixelate":
     case "blur":
+    case "redact":
+    case "sticker":
       return { ...shape, rect: mapRect(shape.rect, from, to) };
     case "pen":
     case "highlighter":
@@ -479,7 +507,7 @@ export function createStepShape(center: Point, style: StyleSnapshot, index: numb
 
 /** Shape for a tool that is dragged out from `start` to `end`. */
 export function createDragShape(
-  kind: Exclude<ShapeKind, "text" | "step">,
+  kind: Exclude<ShapeKind, "text" | "step" | "sticker">,
   start: Point,
   end: Point,
   style: StyleSnapshot,
@@ -517,6 +545,15 @@ export function createDragShape(
         color: style.color,
         strokeWidth: style.strokeWidth,
       };
+    case "redact":
+      return {
+        id,
+        kind,
+        rect: normalizeRect(start, end),
+        // A censor block is always opaque black: a themed colour could still leak shapes.
+        color: REDACT_COLOR,
+        strokeWidth: style.strokeWidth,
+      };
     case "pen":
       return { id, kind, points: [start, end], color: style.color, strokeWidth: style.strokeWidth };
     case "highlighter":
@@ -528,6 +565,24 @@ export function createDragShape(
         strokeWidth: Math.max(style.strokeWidth * 3, 10),
       };
   }
+}
+
+/** Emoji or image sticker placed inside `rect` (an image keeps its aspect ratio). */
+export function createStickerShape(
+  rect: Rect,
+  glyph: string,
+  src: string | null,
+  style: StyleSnapshot,
+): StickerShape {
+  return {
+    id: nextShapeId(),
+    kind: "sticker",
+    rect,
+    glyph,
+    src,
+    color: style.color,
+    strokeWidth: style.strokeWidth,
+  };
 }
 
 /** Empty text shape; the caller opens the inline editor and fills the text in. */

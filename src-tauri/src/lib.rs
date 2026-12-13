@@ -144,6 +144,7 @@ pub fn run() {
             output::copy_last_capture,
             output::open_capture_folder,
             output::copy_text,
+            output::get_capture_path,
             annotate::get_capture_png,
             annotate::open_editor,
             annotate::open_pin,

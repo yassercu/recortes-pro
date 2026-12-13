@@ -45,6 +45,8 @@ pub enum AnnotateError {
     BadPath,
     #[error("no se recibió ninguna captura que guardar")]
     NoCapture,
+    #[error("la captura no tiene archivo original que reemplazar")]
+    NoOriginal,
     #[error(transparent)]
     Output(#[from] output::OutputError),
 }
@@ -58,6 +60,8 @@ pub enum SaveMode {
     Save,
     /// Save to the path picked in the native dialog.
     SaveAs,
+    /// Overwrite the file the capture was saved to (only when it has one).
+    Replace,
 }
 
 impl SaveMode {
@@ -66,6 +70,7 @@ impl SaveMode {
             "copy" => Ok(Self::Copy),
             "save" => Ok(Self::Save),
             "saveas" => Ok(Self::SaveAs),
+            "replace" => Ok(Self::Replace),
             other => Err(AnnotateError::UnknownMode(other.to_string())),
         }
     }
@@ -379,6 +384,14 @@ pub fn save_edited(app: AppHandle, request: Request<'_>) -> Result<CaptureRecord
             output::write_to_path(&target, &image).map_err(|err| err.to_string())?;
             Ok(CaptureRecord::saved(id, size, Some(target), false))
         }
+        SaveMode::Replace => {
+            let original = app
+                .state::<output::OutputState>()
+                .capture_path(id)
+                .ok_or_else(|| AnnotateError::NoOriginal.to_string())?;
+            output::write_to_path(&original, &image).map_err(|err| err.to_string())?;
+            Ok(CaptureRecord::saved(id, size, Some(original), false))
+        }
     }
 }
 
@@ -452,6 +465,7 @@ mod tests {
         assert_eq!(editor_label(7), "editor-7");
         assert_eq!(SaveMode::parse("copy").expect("copy"), SaveMode::Copy);
         assert_eq!(SaveMode::parse(" SaveAs ").expect("saveAs"), SaveMode::SaveAs);
+        assert_eq!(SaveMode::parse("replace").expect("replace"), SaveMode::Replace);
         assert!(SaveMode::parse("print").is_err());
     }
 

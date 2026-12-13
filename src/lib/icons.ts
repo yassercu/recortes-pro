@@ -29,6 +29,8 @@ export type IconName =
   | "pixelate"
   | "blur"
   | "crop"
+  | "censor"
+  | "sticker"
   | "undo"
   | "redo"
   | "fit"
@@ -83,6 +85,12 @@ export const ICONS: Record<IconName, string> = {
   ),
   blur: wrap('<circle cx="12" cy="12" r="8.5" stroke-dasharray="2 3"/><circle cx="12" cy="12" r="4"/>'),
   crop: wrap('<path d="M7 3v14h14"/><path d="M3 7h14v14"/>'),
+  censor: wrap(
+    '<rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="7" y="9" width="10" height="6" rx="1.2" fill="currentColor" stroke="none"/>',
+  ),
+  sticker: wrap(
+    '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.8h.01"/><path d="M15 9.8h.01"/><path d="M8.6 14.2a4.6 4.6 0 0 0 6.8 0"/>',
+  ),
   undo: wrap('<path d="M4 9h10a5 5 0 0 1 0 10H8"/><path d="m8 5-4 4 4 4"/>'),
   redo: wrap('<path d="M20 9H10a5 5 0 0 0 0 10h6"/><path d="m16 5 4 4-4 4"/>'),
   fit: wrap('<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>'),
