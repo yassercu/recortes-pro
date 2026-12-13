@@ -1,6 +1,6 @@
 [package]
 name = "recortes-pro"
-version = "0.1.6"
+version = "0.1.7"
 description = "guiño — capturas y grabación de pantalla"
 authors = ["ISLA360"]
 edition = "2021"
