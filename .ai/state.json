@@ -3,19 +3,22 @@
   "project": "recortes-pro",
   "phase": "sin definir (rellenar en .ai/STATE.md)",
   "branch": "main",
-  "lastCommit": "f85801d",
+  "lastCommit": "4b6396c",
   "lastHarness": "opencode",
-  "updatedAt": "2026-12-13T17:43:56.800Z",
+  "updatedAt": "2026-12-13T17:49:33.518Z",
   "nextStep": "Rellenar .ai/STATE.md con el estado real y el siguiente paso",
   "blockers": [],
   "inFlight": [],
   "verify": [],
   "dirtyFiles": [
-    " M README.md",
-    " M docs/SPEC.md",
-    " M src/overlay-edit.test.ts",
-    " M src/overlay-edit.ts",
-    " M src/overlay.html",
-    " M src/styles/overlay.css"
+    " M package.json",
+    " M release/Guino-Portable/guino.exe",
+    " D release/Guino-Portable_0.1.7_x64.zip",
+    " D \"release/gui\\303\\261o_0.1.7_x64-setup.exe\"",
+    " M src-tauri/Cargo.lock",
+    " M src-tauri/Cargo.toml",
+    " M src-tauri/tauri.conf.json",
+    "?? release/Guino-Portable_0.1.8_x64.zip",
+    "?? \"release/gui\\303\\261o_0.1.8_x64-setup.exe\""
   ]
 }

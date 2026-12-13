@@ -1,4 +1,4 @@
-<!-- lastCommit: f85801d | lastHarness: opencode | updatedAt: 2026-12-13T17:43:56.800Z -->
+<!-- lastCommit: 4b6396c | lastHarness: opencode | updatedAt: 2026-12-13T17:49:33.518Z -->
 
 # Estado — recortes-pro
 
@@ -16,14 +16,20 @@ guardar, formas `redact`/`sticker` reutilizadas por el editor, guardado sin auto
 Impr Pant. Queda QA manual de GUI, firma de código y publicación en la Web Store.
 
 ## Trabajo en curso (SIN COMMIT)
-Cambio pendiente de commit: **botón «Desenfocar» en la barra rápida** = desenfoque suave de 12 px
-(misma herramienta `blur` del editor, `drawBlur`); la censura fuerte sigue siendo Censurar →
-Desenfocar. Tocado: `QuickTool`/`QUICK_TOOLS` (+test), `src/overlay.html` (botón entre Marcar y
-Emoji), `.mini` con `flex-wrap` para que quepa en pantallas estrechas, README y `docs/SPEC.md`.
-`src/overlay.ts` no necesitó cambios: el listener `[data-quick]`, `drawShapes`, `flattenSelection`
-y el undo son genéricos. Verificado: tsc, 46 tests Vitest, `npm run build`; paridad medida sobre el
-bundle (0 píxeles distintos editor↔overlay, tanto blur suave como censura). Falta QA visual del
-reparto de la barra y decidir si se publica como 0.1.8.
+**v0.1.8 compilada, sin publicar.** Cambio de la versión: **botón «Desenfocar» en la barra rápida**
+= desenfoque suave de 12 px (misma herramienta `blur` del editor, `drawBlur`); la censura fuerte
+sigue siendo Censurar → Desenfocar. Tocado: `QuickTool`/`QUICK_TOOLS` (+test), `src/overlay.html`
+(botón entre Marcar y Emoji), `.mini` con `flex-wrap` para pantallas estrechas, README y
+`docs/SPEC.md`; `src/overlay.ts` no necesitó cambios (listener `[data-quick]`, `drawShapes`,
+`flattenSelection` y undo son genéricos).
+Verificado: tsc, 46 tests Vitest, `npm run build`, `tauri build` (2m42s, NSIS 2,01 MiB) y smoke del
+binario (`guino.exe` 0.1.8 arranca, responde, se cierra limpio). Paridad medida sobre el bundle:
+0 píxeles distintos editor↔overlay, tanto blur suave (radio 12) como censura adaptativa.
+`release/` actualizado a 0.1.8: `guiño_0.1.8_x64-setup.exe` (SHA256 ABEBDB41…E85BA) y
+`Guino-Portable_0.1.8_x64.zip` (SHA256 E4B11390…97E7); artefactos 0.1.7 retirados.
+Ojo: guiño es single-instance; para el smoke hay que cerrar la instancia previa o el proceso nuevo
+sale con código 0 al instante (parece «DIED»). Falta QA visual del reparto de la barra y publicar
+la release en GitHub.
 
 En 0.1.7 el efecto de
 censura difuminada se llama **Desenfocar** y usa radio adaptativo
