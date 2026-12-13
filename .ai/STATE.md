@@ -7,31 +7,27 @@ App de escritorio Windows (Tauri 2 + Rust + Vite/TS) para capturar pantalla, ano
 hacer OCR y grabar MP4 con audio, con barra flotante, bandeja y atajos globales.
 
 ## Fase
-Lotes 1–6 implementados + rebrand a `guiño`; v0.1.3 publicada en GitHub
-(`yassercu/recortes-pro`, release v0.1.3 con instalador NSIS y portable): atajos globales con
-mnemónicos en español (S mostrar, C capturar región, V ventana, T toda la pantalla, G grabar,
-P parar), atajo dedicado de parar grabación y menú + tooltip de bandeja que muestran los atajos.
-Queda QA manual de GUI, firma de código y publicación en la Web Store.
+Lotes 1–6 implementados + rebrand a `guiño`; v0.1.4 en preparación (rebrand 0.1.1, fixes 0.1.2,
+atajos 0.1.3): edición rápida en la barra de la selección (censurar, señalar, marcar, recortar,
+emoji/imagen, deshacer) antes de guardar, formas nuevas `redact`/`sticker` reutilizadas por el
+editor, y guardado sin autoescritura (Editar/Fijar/OCR no guardan; el editor ofrece copia o
+reemplazo). Queda QA manual de GUI, firma de código y publicación en la Web Store.
 
 ## Trabajo en curso (SIN COMMIT)
-Nada pendiente. v0.1.3 incluye: campo `hotkeyStopRecording` (serde default),
-`Settings::migrate_hotkeys()` en `load()` (solo si los cinco atajos siguen siendo los antiguos
-S/R/W/F/V), `Action::StopRecording` → `record::stop_only` (hilo propio, no-op si no graba),
-registro del sexto atajo, etiquetas del menú de bandeja con el atajo, `tray::refresh` desde
-`save_settings`, tooltip multilínea (`tooltip_for`, 116 caracteres con los valores por defecto,
-límite Windows 127), fila nueva en Ajustes, combos sugeridos de la extensión (C/V/T/G) y docs.
-Verificado: clippy `-D warnings`, 121 tests Rust, tsc, 28 tests Vitest, `tauri build` en verde;
-runtime: proceso `guino`, título `guiño`. Ojo al disco: liberar `target/debug` antes de builds
-grandes si baja de ~14 GB libres.
+Nada pendiente de código. v0.1.4 incluye: `CaptureIntent::Handoff` (ni guarda ni copia; alimenta
+Editar/Fijar/OCR), comando `finish_region_edited` (PNG aplanado en el webview, metadatos por
+cabeceras IPC), barra `#quick-tools` en el overlay, aplanado a resolución física con
+`drawShape`, `OutputState::capture_path` + `get_capture_path`, `SaveMode::Replace`, y en el
+editor botones «Censurar», stickers y «Guardar copia / Reemplazar original». Verificado en
+HEAD: tsc, 37 tests Vitest, clippy `-D warnings`, 126 tests Rust; falta el `tauri build` y la
+release. Ojo al disco: liberar `target/debug` antes de builds grandes.
 
 ## SIGUIENTE PASO
-1. QA manual en Windows 11: primer arranque (wizard), detección real de navegadores,
-   `install_extension` (copia a `%LOCALAPPDATA%\RecortesPro\extension` + portapapeles) y
-   `set_protocol_policy` en Chrome/Edge/Brave (debe desaparecer el aviso de `guino://`).
-2. Verificar en caliente el tooltip de la bandeja y que Parar grabación no arranca una grabación
-   cuando no hay ninguna.
-3. Firmar el instalador (certificado de código) antes de distribuirlo.
-4. Publicar la extensión en Chrome Web Store o documentar la carga descomprimida definitiva.
+1. Empaquetar 0.1.4, actualizar `release/` y publicar la release v0.1.4 en GitHub.
+2. QA manual en Windows 11: probar censurar/señalar/marcar/emoji en el overlay, que Editar/Fijar/OCR
+   no crean archivo, y «Guardar copia» vs «Reemplazar original» en el editor.
+3. QA del asistente/navegadores y de la bandeja (tooltip y Parar grabación sin grabación).
+4. Firmar el instalador (certificado de código) antes de distribuirlo.
 5. Opcional: renombrar el repo en GitHub (`recortes-pro` → `guino`) y sacar `release/` del
    historial git si se quiere un repo ligero.
 
