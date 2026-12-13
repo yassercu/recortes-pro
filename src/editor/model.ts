@@ -100,10 +100,17 @@ export interface BlurShape extends ShapeBase {
   readonly radius: number;
 }
 
-/** Opaque block that hides whatever is underneath (censor). */
+/**
+ * How a censor hides its area: an opaque brand-coloured block, a soft blur, a coarse
+ * pixelation or a dark translucent shade.
+ */
+export type RedactMode = "solid" | "blur" | "pixelate" | "translucent";
+
+/** Block that hides whatever is underneath (censor); `mode` picks how it hides it. */
 export interface RedactShape extends ShapeBase {
   readonly kind: "redact";
   readonly rect: Rect;
+  readonly mode: RedactMode;
 }
 
 /** Emoji or image placed over the capture; `src` wins over `glyph` when present. */
@@ -469,6 +476,8 @@ export function resizeBounds(bounds: Rect, handle: Handle, point: Point): Rect {
 export interface StyleSnapshot {
   readonly color: string;
   readonly strokeWidth: number;
+  /** Censor effect; tools other than `redact` ignore it. Defaults to `solid`. */
+  readonly redactMode?: RedactMode;
 }
 
 /** Inserts or replaces a shape by id. */
@@ -553,6 +562,7 @@ export function createDragShape(
         // A censor block is always opaque black: a themed colour could still leak shapes.
         color: REDACT_COLOR,
         strokeWidth: style.strokeWidth,
+        mode: style.redactMode ?? "solid",
       };
     case "pen":
       return { id, kind, points: [start, end], color: style.color, strokeWidth: style.strokeWidth };

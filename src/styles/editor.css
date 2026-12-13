@@ -10,15 +10,16 @@
 .editor-bar {
   display: flex;
   flex: 0 0 auto;
+  /* Wraps onto a second row on narrow windows so the action buttons stay reachable. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  row-gap: 6px;
   min-height: 52px;
   padding: 8px 10px;
   border-bottom: 1px solid var(--glass-border);
   background: linear-gradient(180deg, rgba(32, 49, 41, 0.96), rgba(20, 32, 27, 0.99));
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 .editor-group {
@@ -31,6 +32,11 @@
 .editor-spacer {
   flex: 1 1 auto;
   min-width: 12px;
+}
+
+/* The primary actions keep their own row end, never clipped by the tool groups. */
+#action-group {
+  margin-left: auto;
 }
 
 .editor-sep {
@@ -298,7 +304,8 @@
   .tool-btn,
   .swatch,
   .width-btn,
-  .action-btn {
+  .action-btn,
+  .censor-option {
     transition: none;
   }
   .tool-btn:hover:not(:disabled),
@@ -355,4 +362,88 @@
 .sticker-popover .action-btn {
   justify-content: flex-start;
   background: rgba(255, 255, 255, 0.05);
+}
+
+/* Censor effect menu, anchored to the «Censurar» tool button. */
+.censor-popover {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: rgba(20, 32, 27, 0.98);
+  box-shadow: var(--shadow-pop);
+}
+
+.censor-popover[hidden] {
+  display: none;
+}
+
+.censor-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background var(--motion-fast) var(--ease-out);
+}
+
+.censor-option:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.censor-option.is-active {
+  color: var(--brand-accent);
+  background: rgba(201, 244, 88, 0.16);
+}
+
+.censor-preview {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.censor-preview--solid {
+  background: #000;
+}
+
+.censor-preview--blur {
+  background: linear-gradient(90deg, rgba(201, 244, 88, 0.5), #1c2b23 45%, rgba(77, 163, 255, 0.45));
+  filter: blur(1.5px);
+}
+
+.censor-preview--pixelate {
+  background:
+    conic-gradient(
+      #2c4136 0 25%,
+      #4a6b58 0 50%,
+      #2c4136 0 75%,
+      #4a6b58 0
+    )
+    0 0 / 8px 8px;
+}
+
+.censor-preview--translucent {
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.censor-hint {
+  margin: 2px 2px 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.3;
 }

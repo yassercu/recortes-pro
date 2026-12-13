@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   QUICK_TOOLS,
+  REDACT_MODES,
   STICKER_HEIGHT_RATIO,
   STICKER_WIDTH_RATIO,
   isQuickTool,
+  isRedactMode,
+  redactModeLabel,
   stickerRect,
 } from "./overlay-edit";
 
@@ -15,6 +18,26 @@ describe("overlay quick tools", () => {
     for (const tool of ["select", "sticker", "pixelate", "", "redact "]) {
       expect(isQuickTool(tool)).toBe(false);
     }
+  });
+});
+
+describe("censor effects", () => {
+  it("accepts only the four menu values", () => {
+    for (const mode of REDACT_MODES) {
+      expect(isRedactMode(mode)).toBe(true);
+    }
+    for (const value of ["black", "", "solid ", "Blur"]) {
+      expect(isRedactMode(value)).toBe(false);
+    }
+  });
+
+  it("names every effect for the «Censurar: …» title", () => {
+    expect(REDACT_MODES.map(redactModeLabel)).toEqual([
+      "bloque sólido",
+      "difuminar",
+      "pixelar",
+      "sombra",
+    ]);
   });
 });
 

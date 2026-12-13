@@ -11,6 +11,7 @@ import {
   rectRight,
   shapeBounds,
   type Rect,
+  type RedactShape,
   type Shape,
   type StickerShape,
 } from "./model";
@@ -148,8 +149,7 @@ export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, scene: Sc
       drawBlur(ctx, scene, shape.rect, shape.radius);
       break;
     case "redact":
-      ctx.fillStyle = shape.color;
-      ctx.fillRect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
+      drawRedact(ctx, scene, shape);
       break;
     case "sticker":
       drawSticker(ctx, shape);
@@ -260,6 +260,30 @@ function drawArrowHead(
   ctx.lineTo(end.x - length * Math.cos(angle + spread), end.y - length * Math.sin(angle + spread));
   ctx.closePath();
   ctx.fill();
+}
+
+/** Censor effect strengths: strong enough to hide text on a full-resolution capture. */
+const REDACT_BLUR_RADIUS = 28;
+const REDACT_BLOCK = 24;
+
+/** Paints a censor box with the effect the shape was created with. */
+function drawRedact(ctx: CanvasRenderingContext2D, scene: Scene, shape: RedactShape): void {
+  switch (shape.mode) {
+    case "solid":
+      ctx.fillStyle = shape.color;
+      ctx.fillRect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
+      return;
+    case "translucent":
+      ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
+      ctx.fillRect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
+      return;
+    case "blur":
+      drawBlur(ctx, scene, shape.rect, REDACT_BLUR_RADIUS);
+      return;
+    case "pixelate":
+      drawPixelate(ctx, scene, shape.rect, REDACT_BLOCK);
+      return;
+  }
 }
 
 function drawPixelate(ctx: CanvasRenderingContext2D, scene: Scene, rect: Rect, block: number): void {

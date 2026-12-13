@@ -4,7 +4,7 @@
  * Kept apart from `overlay.ts` because that module owns DOM state and cannot be imported
  * by the tests. Every rect here is in physical pixels of the frozen frame.
  */
-import type { Rect } from "./editor/model";
+import type { Rect, RedactMode } from "./editor/model";
 
 /** Tools the overlay can drag out without opening the editor. */
 export type QuickTool = "redact" | "arrow" | "rectangle";
@@ -13,6 +13,26 @@ export const QUICK_TOOLS: readonly QuickTool[] = ["redact", "arrow", "rectangle"
 
 export function isQuickTool(value: string): value is QuickTool {
   return (QUICK_TOOLS as readonly string[]).includes(value);
+}
+
+/** Censor effects offered by the overlay and the editor, in menu order. */
+export const REDACT_MODES: readonly RedactMode[] = ["solid", "blur", "pixelate", "translucent"];
+
+const REDACT_LABELS: Readonly<Record<RedactMode, string>> = {
+  solid: "bloque sólido",
+  blur: "difuminar",
+  pixelate: "pixelar",
+  translucent: "sombra",
+};
+
+/** Accepts a `data-censor` value from the menus. */
+export function isRedactMode(value: string): value is RedactMode {
+  return (REDACT_MODES as readonly string[]).includes(value);
+}
+
+/** Effect name used in the «Censurar: …» button title. */
+export function redactModeLabel(mode: RedactMode): string {
+  return REDACT_LABELS[mode];
 }
 
 /** A fresh sticker spans 35 % of the selection width and 18 % of its height. */

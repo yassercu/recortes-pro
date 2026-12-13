@@ -24,6 +24,7 @@ import {
   type Handle,
   type Point,
   type Rect,
+  type RedactMode,
   type Shape,
   type ShapeKind,
   type ToolName,
@@ -32,6 +33,8 @@ import {
 export interface ToolStyle {
   readonly color: string;
   readonly strokeWidth: number;
+  /** Censor effect applied to new `redact` shapes; defaults to `solid`. */
+  readonly redactMode?: RedactMode;
 }
 
 export interface ToolContext {

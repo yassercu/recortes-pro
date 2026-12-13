@@ -17,6 +17,7 @@ import {
   type SaveMode,
 } from "../lib/api";
 import { mountIcons } from "../lib/icons";
+import { isRedactMode, redactModeLabel } from "../overlay-edit";
 import { History } from "./history";
 import {
   EMPTY_STATE,
@@ -30,6 +31,7 @@ import {
   type EditorState,
   type Point,
   type Rect,
+  type RedactMode,
   type Shape,
   type TextShape,
   type ToolName,
@@ -60,7 +62,7 @@ const HINTS: Readonly<Record<ToolName, string>> = {
   step: "Haz clic para añadir un paso numerado",
   pixelate: "Arrastra sobre la zona que quieres pixelar",
   blur: "Arrastra sobre la zona que quieres desenfocar",
-  redact: "Arrastra para tapar con un bloque negro",
+  redact: "Arrastra para censurar la zona elegida",
   crop: "Arrastra el área que quieres conservar",
 };
 
@@ -89,6 +91,8 @@ const replaceButton = byId<HTMLButtonElement>("btn-replace");
 const saveLabel = byId<HTMLSpanElement>("save-label");
 const stickerButton = byId<HTMLButtonElement>("btn-sticker");
 const stickerPopover = byId<HTMLDivElement>("sticker-popover");
+const censorButton = byId<HTMLButtonElement>("btn-censor");
+const censorPopover = byId<HTMLDivElement>("censor-popover");
 
 const context2d = stage.getContext("2d");
 if (context2d === null) {
@@ -106,6 +110,7 @@ let selectedId: string | null = null;
 let tool: ToolName = "select";
 let color = DEFAULT_COLOR;
 let strokeWidth = DEFAULT_WIDTH;
+let redactMode: RedactMode = "solid";
 let view = { scale: 1, offsetX: 0, offsetY: 0 };
 let draft: Shape | null = null;
 let previewState: EditorState | null = null;
@@ -234,7 +239,7 @@ function deleteSelected(): void {
 
 const toolContext: ToolContext = {
   state: () => state,
-  style: () => ({ color, strokeWidth }),
+  style: () => ({ color, strokeWidth, redactMode }),
   selectedId: () => selectedId,
   select,
   commit,
@@ -375,11 +380,48 @@ function toggleStickerPopover(): void {
     closeStickerPopover();
     return;
   }
+  closeCensorPopover();
   const bounds = stickerButton.getBoundingClientRect();
   stickerPopover.hidden = false;
   stickerPopover.style.left = `${Math.max(8, Math.round(bounds.left))}px`;
   stickerPopover.style.top = `${Math.round(bounds.bottom + 6)}px`;
   stickerButton.setAttribute("aria-expanded", "true");
+}
+
+function closeCensorPopover(): void {
+  censorPopover.hidden = true;
+  censorButton.setAttribute("aria-expanded", "false");
+}
+
+function toggleCensorPopover(): void {
+  if (!censorPopover.hidden) {
+    closeCensorPopover();
+    return;
+  }
+  closeStickerPopover();
+  const bounds = censorButton.getBoundingClientRect();
+  censorPopover.hidden = false;
+  censorPopover.style.left = `${Math.max(8, Math.round(bounds.left))}px`;
+  censorPopover.style.top = `${Math.round(bounds.bottom + 6)}px`;
+  censorButton.setAttribute("aria-expanded", "true");
+}
+
+/** Keeps the button title and the menu options in sync with the chosen effect. */
+function syncCensorMenu(): void {
+  const title = `Censurar: ${redactModeLabel(redactMode)}`;
+  censorButton.title = title;
+  censorButton.setAttribute("aria-label", title);
+  censorPopover.querySelectorAll<HTMLButtonElement>("[data-censor]").forEach((button) => {
+    button.classList.toggle("is-active", button.dataset["censor"] === redactMode);
+  });
+}
+
+/** Applies the effect picked in the menu and arms the censor tool. */
+function applyRedactMode(next: RedactMode): void {
+  redactMode = next;
+  syncCensorMenu();
+  closeCensorPopover();
+  setTool("redact");
 }
 
 /** Native picker → asset URL → decoded image, so the export can paint it synchronously. */
@@ -592,7 +634,8 @@ function setTool(next: ToolName): void {
   document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((button) => {
     button.classList.toggle("is-active", button.dataset["tool"] === next);
   });
-  statusHint.textContent = HINTS[next];
+  statusHint.textContent =
+    next === "redact" ? `Arrastra para censurar (${redactModeLabel(redactMode)})` : HINTS[next];
   stage.style.cursor = next === "select" ? "default" : "crosshair";
 }
 
@@ -614,10 +657,36 @@ function wire(): void {
   document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((button) => {
     button.addEventListener("click", () => {
       const value = button.dataset["tool"];
-      if (value !== undefined) {
-        setTool(value as ToolName);
+      if (value === undefined) {
+        return;
+      }
+      // Censor has four effects, so the button opens its menu instead of arming directly.
+      if (value === "redact") {
+        toggleCensorPopover();
+        return;
+      }
+      setTool(value as ToolName);
+    });
+  });
+
+  censorPopover.querySelectorAll<HTMLButtonElement>("[data-censor]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const value = button.dataset["censor"];
+      if (value !== undefined && isRedactMode(value)) {
+        applyRedactMode(value);
       }
     });
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (censorPopover.hidden) {
+      return;
+    }
+    const target = event.target;
+    if (!(target instanceof Node) || censorPopover.contains(target) || censorButton.contains(target)) {
+      return;
+    }
+    closeCensorPopover();
   });
 
   document.querySelectorAll<HTMLButtonElement>("[data-color]").forEach((button) => {
@@ -757,6 +826,10 @@ function onKeyDown(event: KeyboardEvent): void {
   }
   if (event.key === "Escape") {
     event.preventDefault();
+    if (!censorPopover.hidden) {
+      closeCensorPopover();
+      return;
+    }
     controller.cancel();
     selectedId = null;
     draft = null;
@@ -818,6 +891,7 @@ async function init(): Promise<void> {
   resizeCanvas();
   fitView();
   wire();
+  syncCensorMenu();
   setTool("select");
   setColor(color);
   setWidth(strokeWidth);

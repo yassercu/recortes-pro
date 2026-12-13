@@ -28,7 +28,7 @@
 
     <div class="mini" id="mini">
       <div class="mini-group" id="quick-tools">
-        <button class="mini-btn" type="button" data-quick="redact" title="Censurar con un bloque opaco">
+        <button class="mini-btn" type="button" data-quick="redact" id="btn-censor" title="Censurar: bloque sólido" aria-label="Censurar: bloque sólido" aria-haspopup="true" aria-expanded="false">
           <span class="icon" data-icon="censor"></span>Censurar
         </button>
         <button class="mini-btn" type="button" data-quick="arrow" title="Señalar con una flecha">
@@ -86,6 +86,22 @@
       <button class="mini-btn" type="button" id="sticker-file" title="Usar una imagen del disco">
         <span class="icon" data-icon="folder"></span>Elegir imagen…
       </button>
+    </div>
+
+    <div class="censor-popover" id="censor-popover" role="dialog" aria-label="Efecto de censura" hidden>
+      <button class="censor-option" type="button" data-censor="solid" title="Tapar la zona con un bloque opaco">
+        <span class="censor-preview censor-preview--solid"></span>Bloque sólido
+      </button>
+      <button class="censor-option" type="button" data-censor="blur" title="Difuminar la zona hasta que el texto no se lea">
+        <span class="censor-preview censor-preview--blur"></span>Difuminar
+      </button>
+      <button class="censor-option" type="button" data-censor="pixelate" title="Pixelar la zona con bloques gruesos">
+        <span class="censor-preview censor-preview--pixelate"></span>Pixelar
+      </button>
+      <button class="censor-option" type="button" data-censor="translucent" title="Oscurecer la zona con una sombra translúcida">
+        <span class="censor-preview censor-preview--translucent"></span>Sombra
+      </button>
+      <p class="censor-hint">Elige un efecto y arrastra sobre la zona a tapar.</p>
     </div>
 
     <div class="mini rec-mini" id="rec-mini">

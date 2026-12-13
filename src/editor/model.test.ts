@@ -176,6 +176,27 @@ describe("redact and sticker shapes", () => {
       expect(shape.color).toBe("#000000");
       expect(shape.rect).toEqual({ x: 10, y: 20, width: 30, height: 40 });
       expect(shape.strokeWidth).toBe(STYLE.strokeWidth);
+      expect(shape.mode).toBe("solid");
+    }
+  });
+
+  it("uses the censor effect requested by the style", () => {
+    const blurred = createDragShape("redact", { x: 0, y: 0 }, { x: 20, y: 20 }, {
+      ...STYLE,
+      redactMode: "blur",
+    });
+    expect(blurred.kind).toBe("redact");
+    if (blurred.kind === "redact") {
+      expect(blurred.mode).toBe("blur");
+      expect(blurred.color).toBe("#000000");
+    }
+
+    const shaded = createDragShape("redact", { x: 0, y: 0 }, { x: 20, y: 20 }, {
+      ...STYLE,
+      redactMode: "translucent",
+    });
+    if (shaded.kind === "redact") {
+      expect(shaded.mode).toBe("translucent");
     }
   });
 

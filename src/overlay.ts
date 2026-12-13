@@ -30,12 +30,13 @@ import { mountIcons } from "./lib/icons";
 import {
   createStickerShape,
   shapeBounds,
+  type RedactMode,
   type Shape,
   type ToolName,
 } from "./editor/model";
 import { drawShape, preloadSticker, type Scene } from "./editor/render";
-import { ToolController, type ToolContext } from "./editor/tools";
-import { isQuickTool, stickerRect } from "./overlay-edit";
+import { ToolController, type ToolContext, type ToolStyle } from "./editor/tools";
+import { isQuickTool, isRedactMode, redactModeLabel, stickerRect } from "./overlay-edit";
 
 const ACCENT = "#C9F458";
 const DIM = "rgba(8, 14, 11, 0.55)";
@@ -46,8 +47,8 @@ const ZOOM = 8;
 const MAG_SIZE = 120;
 const MAG_SPAN = MAG_SIZE / ZOOM;
 const MAG_GAP = 20;
-/** Style of the quick shapes drawn in the overlay (censoring always uses black). */
-const QUICK_STYLE = { color: ACCENT, strokeWidth: 3 };
+/** Style of the quick shapes drawn in the overlay; the censor effect is user-selected. */
+const QUICK_STYLE: ToolStyle = { color: ACCENT, strokeWidth: 3, redactMode: "solid" };
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
@@ -97,6 +98,8 @@ const windowApp = byId<HTMLSpanElement>("window-app");
 const mini = byId<HTMLDivElement>("mini");
 const stickerPopover = byId<HTMLDivElement>("sticker-popover");
 const stickerButton = byId<HTMLButtonElement>("btn-sticker");
+const censorPopover = byId<HTMLDivElement>("censor-popover");
+const censorButton = byId<HTMLButtonElement>("btn-censor");
 const recMini = byId<HTMLDivElement>("rec-mini");
 const recAudio = byId<HTMLSelectElement>("rec-audio");
 const recFps = byId<HTMLSelectElement>("rec-fps");
@@ -145,6 +148,8 @@ let editTool: ToolName | null = null;
 let selectedId: string | null = null;
 /** Source of the last inserted sticker (emoji `null`, image its asset URL). */
 let stickerSrc: string | null = null;
+/** Effect used by the «Censurar» quick tool, picked from its popover. */
+let redactMode: RedactMode = "solid";
 /** Snapshots taken before every committed change; the pop is the undo. */
 let undoStack: Shape[][] = [];
 /** Live shapes of a move/resize drag, cleared on pointer-up. */
@@ -299,7 +304,7 @@ function selectedShape(list: readonly Shape[]): Shape | null {
  */
 const toolContext: ToolContext = {
   state: () => ({ shapes, nextStep: 1 }),
-  style: () => QUICK_STYLE,
+  style: () => ({ ...QUICK_STYLE, redactMode }),
   selectedId: () => selectedId,
   select: (id) => {
     selectedId = id;
@@ -336,6 +341,7 @@ function setEditTool(next: ToolName | null): void {
     selectedId = null;
   }
   closeStickerPopover();
+  closeCensorPopover();
   canvas.style.cursor = editTool === null ? "crosshair" : editTool === "select" ? "default" : "crosshair";
   syncQuickButtons();
   draw();
@@ -349,6 +355,7 @@ function clearEditing(): void {
   draft = null;
   preview = null;
   closeStickerPopover();
+  closeCensorPopover();
   canvas.style.cursor = "crosshair";
   syncQuickButtons();
   draw();
@@ -376,6 +383,7 @@ function recrop(): void {
   preview = null;
   selection = null;
   closeStickerPopover();
+  closeCensorPopover();
   syncQuickButtons();
   draw();
   updateChrome();
@@ -398,6 +406,49 @@ function toggleStickerPopover(): void {
   stickerPopover.style.left = `${clamp(Math.round(bounds.left), 4, Math.max(4, cssWidth - width - 4))}px`;
   stickerPopover.style.top = `${clamp(Math.round(bounds.bottom + 6), 4, Math.max(4, cssHeight - height - 4))}px`;
   stickerButton.setAttribute("aria-expanded", "true");
+}
+
+function closeCensorPopover(): void {
+  censorPopover.hidden = true;
+  censorButton.setAttribute("aria-expanded", "false");
+}
+
+function toggleCensorPopover(): void {
+  if (!censorPopover.hidden) {
+    closeCensorPopover();
+    return;
+  }
+  closeStickerPopover();
+  const bounds = censorButton.getBoundingClientRect();
+  censorPopover.hidden = false;
+  const width = censorPopover.offsetWidth;
+  const height = censorPopover.offsetHeight;
+  // The mini bar can sit close to the bottom edge, so the menu opens upwards when needed.
+  const below = bounds.bottom + 6;
+  const top = below + height <= cssHeight - 4 ? below : Math.max(4, bounds.top - height - 6);
+  censorPopover.style.left = `${clamp(Math.round(bounds.left), 4, Math.max(4, cssWidth - width - 4))}px`;
+  censorPopover.style.top = `${top}px`;
+  censorButton.setAttribute("aria-expanded", "true");
+}
+
+/** Keeps the «Censurar» button and the menu options in sync with the chosen effect. */
+function syncCensorMenu(): void {
+  const title = `Censurar: ${redactModeLabel(redactMode)}`;
+  censorButton.title = title;
+  censorButton.setAttribute("aria-label", title);
+  censorPopover.querySelectorAll<HTMLButtonElement>("[data-censor]").forEach((button) => {
+    button.classList.toggle("is-active", button.dataset["censor"] === redactMode);
+  });
+}
+
+/** Applies the effect picked in the menu and arms the censor tool. */
+function applyRedactMode(next: RedactMode): void {
+  redactMode = next;
+  syncCensorMenu();
+  closeCensorPopover();
+  if (editTool !== "redact") {
+    setEditTool("redact");
+  }
 }
 
 /** Inserts the sticker centred in the selection and leaves it ready to move. */
@@ -706,6 +757,7 @@ function positionMiniToolbar(): void {
   const recording = mode === "record";
   if (selection === null) {
     closeStickerPopover();
+    closeCensorPopover();
   }
   mini.classList.toggle("is-visible", !recording && selection !== null);
   recMini.classList.toggle("is-visible", recording);
@@ -1152,6 +1204,10 @@ function onKeyDown(event: KeyboardEvent): void {
   switch (event.key) {
     case "Escape":
       event.preventDefault();
+      if (!censorPopover.hidden) {
+        closeCensorPopover();
+        break;
+      }
       // First Esc leaves the quick tool; a second one closes the overlay.
       if (editTool !== null || selectedId !== null) {
         clearEditing();
@@ -1244,11 +1300,41 @@ function wire(): void {
         toggleStickerPopover();
         return;
       }
+      if (quick === "redact") {
+        // Second click on the armed censor tool disarms it instead of reopening the menu.
+        if (editTool === "redact") {
+          setEditTool(null);
+        } else {
+          toggleCensorPopover();
+        }
+        return;
+      }
       if (isQuickTool(quick)) {
         setEditTool(quick);
       }
     });
   });
+
+  censorPopover.querySelectorAll<HTMLButtonElement>("[data-censor]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const value = button.dataset["censor"];
+      if (value !== undefined && isRedactMode(value)) {
+        applyRedactMode(value);
+      }
+    });
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (censorPopover.hidden) {
+      return;
+    }
+    const target = event.target;
+    if (!(target instanceof Node) || censorPopover.contains(target) || censorButton.contains(target)) {
+      return;
+    }
+    closeCensorPopover();
+  });
+
   mini.querySelector<HTMLButtonElement>('[data-action="recrop"]')?.addEventListener("click", recrop);
   mini.querySelector<HTMLButtonElement>('[data-action="undo"]')?.addEventListener("click", undoEdit);
   mini.querySelector<HTMLButtonElement>('[data-action="cancel"]')?.addEventListener("click", cancel);
@@ -1360,6 +1446,7 @@ async function init(): Promise<void> {
   resize();
   renderHint();
   syncQuickButtons();
+  syncCensorMenu();
   window.addEventListener("resize", resize);
 
   reveal();
