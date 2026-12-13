@@ -1,4 +1,4 @@
-<!-- lastCommit: 4b6396c | lastHarness: opencode | updatedAt: 2026-12-13T17:49:33.518Z -->
+<!-- lastCommit: b334650 | lastHarness: opencode | updatedAt: 2026-12-13T17:54:47.316Z -->
 
 # Estado — recortes-pro
 
@@ -7,16 +7,19 @@ App de escritorio Windows (Tauri 2 + Rust + Vite/TS) para capturar pantalla, ano
 hacer OCR y grabar MP4 con audio, con barra flotante, bandeja y atajos globales.
 
 ## Fase
-Lotes 1–6 + rebrand `guiño`; **v0.1.7 publicada** (0.1.1 rebrand, 0.1.2 fixes, 0.1.3 atajos,
+Lotes 1–6 + rebrand `guiño`; **v0.1.8 publicada** (0.1.1 rebrand, 0.1.2 fixes, 0.1.3 atajos,
 0.1.4 edición rápida en la captura, 0.1.5 ventanas/blur opciones/Impr Pant, 0.1.6 difuminado
-adaptativo, 0.1.7 «Desenfocar» reforzado): edición rápida en la barra de la selección
-(censurar con efecto elegible, señalar, marcar, recortar, emoji/imagen, deshacer) antes de
+adaptativo, 0.1.7 «Desenfocar» reforzado, 0.1.8 «Desenfocar» suave en la barra rápida): edición
+rápida en la barra de la selección
+(censurar con efecto elegible, señalar, marcar, desenfocar suave, recortar, emoji/imagen,
+deshacer) antes de
 guardar, formas `redact`/`sticker` reutilizadas por el editor, guardado sin autoescritura
 (Editar/Fijar/OCR no guardan; el editor ofrece copia o reemplazo), y sustitución opcional de
 Impr Pant. Queda QA manual de GUI, firma de código y publicación en la Web Store.
 
 ## Trabajo en curso (SIN COMMIT)
-**v0.1.8 compilada, sin publicar.** Cambio de la versión: **botón «Desenfocar» en la barra rápida**
+**v0.1.8 publicada** como latest en GitHub (`yassercu/recortes-pro`), con artefactos
+`guino_0.1.8_x64-setup.exe` y `Guino-Portable_0.1.8_x64.zip` (SHA256 verificados tras la subida). Cambio de la versión: **botón «Desenfocar» en la barra rápida**
 = desenfoque suave de 12 px (misma herramienta `blur` del editor, `drawBlur`); la censura fuerte
 sigue siendo Censurar → Desenfocar. Tocado: `QuickTool`/`QUICK_TOOLS` (+test), `src/overlay.html`
 (botón entre Marcar y Emoji), `.mini` con `flex-wrap` para pantallas estrechas, README y
@@ -28,8 +31,8 @@ binario (`guino.exe` 0.1.8 arranca, responde, se cierra limpio). Paridad medida 
 `release/` actualizado a 0.1.8: `guiño_0.1.8_x64-setup.exe` (SHA256 ABEBDB41…E85BA) y
 `Guino-Portable_0.1.8_x64.zip` (SHA256 E4B11390…97E7); artefactos 0.1.7 retirados.
 Ojo: guiño es single-instance; para el smoke hay que cerrar la instancia previa o el proceso nuevo
-sale con código 0 al instante (parece «DIED»). Falta QA visual del reparto de la barra y publicar
-la release en GitHub.
+sale con código 0 al instante (parece «DIED»). Falta QA visual en Windows 11 del reparto de la
+barra con el botón nuevo y del resto de flujos (censura, Editar/Fijar/OCR sin archivo, Impr Pant).
 
 En 0.1.7 el efecto de
 censura difuminada se llama **Desenfocar** y usa radio adaptativo
