@@ -34,7 +34,7 @@ describe("censor effects", () => {
   it("names every effect for the «Censurar: …» title", () => {
     expect(REDACT_MODES.map(redactModeLabel)).toEqual([
       "bloque sólido",
-      "difuminar",
+      "Desenfocar",
       "pixelar",
     ]);
   });

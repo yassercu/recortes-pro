@@ -227,6 +227,20 @@ export function redactBlurRadius(width: number, height: number): number {
   return Math.min(240, Math.max(24, side * 0.9));
 }
 
+/**
+ * Downscale factor, in image pixels, for the censor defocus of the given rect.
+ *
+ * One pool pixel must span several source pixels so no glyph stroke or facial feature can
+ * survive: the 6 px quantum is a quarter of the 24 px floor of {@link redactBlurRadius},
+ * which hides a 14 px text line and the eyes, mouth and shading of a face. The x8 floor
+ * keeps tiny boxes from skipping the pyramid, and the x32 cap keeps a full-frame box cheap.
+ */
+export function redactDownscale(width: number, height: number): number {
+  const side = Math.max(1, Math.min(Math.abs(width), Math.abs(height)));
+  const quantum = redactBlurRadius(1, 1) / 4;
+  return Math.min(32, Math.max(8, Math.round(side / quantum)));
+}
+
 /** Distance from `point` to the segment `start`–`end`. */
 export function distanceToSegment(point: Point, start: Point, end: Point): number {
   const dx = end.x - start.x;

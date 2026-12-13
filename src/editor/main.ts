@@ -62,7 +62,7 @@ const HINTS: Readonly<Record<ToolName, string>> = {
   step: "Haz clic para añadir un paso numerado",
   pixelate: "Arrastra sobre la zona que quieres pixelar",
   blur: "Arrastra sobre la zona que quieres desenfocar",
-  redact: "Arrastra para censurar la zona elegida",
+  redact: "Arrastra para censurar la zona: el desenfoque fuerte oculta texto y caras",
   crop: "Arrastra el área que quieres conservar",
 };
 

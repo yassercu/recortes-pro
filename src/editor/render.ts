@@ -9,7 +9,7 @@ import {
   intersectRect,
   rectBottom,
   rectRight,
-  redactBlurRadius,
+  redactDownscale,
   shapeBounds,
   type Rect,
   type RedactShape,
@@ -351,7 +351,7 @@ function drawBlur(ctx: CanvasRenderingContext2D, scene: Scene, rect: Rect, radiu
  * They are module state on purpose: rendering is synchronous on the UI thread, so no two
  * censors can be blurring at the same time.
  */
-const REDACT_SCRATCH: (HTMLCanvasElement | null)[] = [null, null, null];
+const REDACT_SCRATCH: (HTMLCanvasElement | null)[] = [null, null, null, null, null];
 
 /** Context of the reusable scratch canvas `index`, resized (and therefore cleared) to fit. */
 function redactScratch(index: number, width: number, height: number): CanvasRenderingContext2D | null {
@@ -372,27 +372,32 @@ function redactScratch(index: number, width: number, height: number): CanvasRend
   context.globalCompositeOperation = "source-over";
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
+  context.filter = "none";
   context.clearRect(0, 0, width, height);
   return context;
 }
 
 /**
- * Censor blur: a two-cycle downscale/upscale pyramid at image resolution.
+ * Censor defocus: downscale, Gaussian blur and smooth upscale at image resolution.
  *
  * The generic {@link drawBlur} is a single soft pass scaled to the current zoom, which is
- * right for the «Desenfocar» tool but leaves letter shapes readable at 1:1, and the canvas
- * `blur()` filter cannot fix it: it samples transparent pixels outside the clamped bitmap,
- * so a small blurred crop comes out semi-transparent and the sharp original leaks through the
- * censored box. A downscale/upscale pyramid instead averages real pixels, stays fully opaque
- * and is deterministic in every host:
+ * right for the «Desenfocar» tool but leaves letter shapes readable and facial features
+ * recognisable at 1:1. The canvas `blur()` filter alone cannot fix that: it samples
+ * transparent pixels outside the clamped bitmap, so a small blurred crop comes out
+ * semi-transparent and the sharp original leaks through the censored box. This pipeline
+ * averages real pixels instead, stays fully opaque and is deterministic in every host:
  *
- * - the rect is copied 1:1 into an offscreen canvas, shrunk to `radius / 2` and stretched
- *   back with bilinear smoothing, twice, so a glyph never survives the round trip;
- * - the shrink factor comes from {@link redactBlurRadius} (24 px floor, 240 px cap), never
- *   from `scene.view.scale`, so the overlay (scale ≈ 1/scaleX) and the flat export (scale 1)
- *   hide exactly the same pixels;
- * - the last stretch is drawn back under the caller's transform, which already maps image
- *   pixels to CSS pixels, so no radius scaling is applied here.
+ * 1. the rect is copied 1:1 into an offscreen that fully covers it;
+ * 2. it is shrunk by {@link redactDownscale} so one pool pixel averages a whole block of
+ *    source pixels (a 14 px glyph and a face's eyes and mouth never reach the pool);
+ * 3. the small bitmap is tiled 3x3 into a padded canvas and blurred there, so the filter
+ *    always samples real pixels and the cropped centre is fully opaque (a plain blur would
+ *    fade the border and let the sharp source leak through the box);
+ * 4. its centre is stretched back with high-quality smoothing and blurred once more at full
+ *    size, which removes the block seams;
+ * 5. the result is clipped to the rect and drawn under the caller's transform, which already
+ *    maps image pixels to CSS pixels, so no radius scaling is applied here and the overlay
+ *    (scale ≈ 1/scaleX) and the flat export (scale 1) hide exactly the same pixels.
  */
 function drawRedactBlur(ctx: CanvasRenderingContext2D, scene: Scene, rect: Rect): void {
   const frame: Rect = { x: 0, y: 0, width: scene.baseWidth, height: scene.baseHeight };
@@ -400,16 +405,26 @@ function drawRedactBlur(ctx: CanvasRenderingContext2D, scene: Scene, rect: Rect)
   if (clipped === null) {
     return;
   }
-  const factor = Math.max(2, Math.round(redactBlurRadius(clipped.width, clipped.height) / 2));
   const width = Math.max(1, Math.round(clipped.width));
   const height = Math.max(1, Math.round(clipped.height));
+  const factor = redactDownscale(width, height);
   const poolWidth = Math.max(1, Math.round(width / factor));
   const poolHeight = Math.max(1, Math.round(height / factor));
+  const poolRadius = Math.max(1, Math.round(factor * 0.6));
+  const smoothRadius = Math.max(1, Math.round(factor * 0.4));
 
   const frameContext = redactScratch(0, width, height);
   const poolContext = redactScratch(1, poolWidth, poolHeight);
-  const smoothContext = redactScratch(2, width, height);
-  if (frameContext === null || poolContext === null || smoothContext === null) {
+  const paddedContext = redactScratch(2, poolWidth * 3, poolHeight * 3);
+  const blurredContext = redactScratch(3, poolWidth * 3, poolHeight * 3);
+  const smoothContext = redactScratch(4, width, height);
+  if (
+    frameContext === null ||
+    poolContext === null ||
+    paddedContext === null ||
+    blurredContext === null ||
+    smoothContext === null
+  ) {
     return;
   }
 
@@ -424,13 +439,48 @@ function drawRedactBlur(ctx: CanvasRenderingContext2D, scene: Scene, rect: Rect)
     width,
     height,
   );
-  // Two shrink/stretch cycles: each one averages a block of source pixels, so letters are
-  // gone after the first and the second only removes the residual blockiness.
-  for (let cycle = 0; cycle < 2; cycle += 1) {
-    poolContext.drawImage(frameContext.canvas, 0, 0, width, height, 0, 0, poolWidth, poolHeight);
-    smoothContext.drawImage(poolContext.canvas, 0, 0, poolWidth, poolHeight, 0, 0, width, height);
-    frameContext.drawImage(smoothContext.canvas, 0, 0, width, height, 0, 0, width, height);
+
+  poolContext.drawImage(frameContext.canvas, 0, 0, width, height, 0, 0, poolWidth, poolHeight);
+
+  // Tile the pool 3x3 so the filter always samples real pixels: blurring the pool alone would
+  // fade its border to transparent and, composited over the rect, leak the sharp source.
+  for (let row = 0; row < 3; row += 1) {
+    for (let column = 0; column < 3; column += 1) {
+      paddedContext.drawImage(
+        poolContext.canvas,
+        0,
+        0,
+        poolWidth,
+        poolHeight,
+        column * poolWidth,
+        row * poolHeight,
+        poolWidth,
+        poolHeight,
+      );
+    }
   }
+  blurredContext.drawImage(paddedContext.canvas, 0, 0);
+  blurredContext.filter = `blur(${poolRadius}px)`;
+  blurredContext.drawImage(paddedContext.canvas, 0, 0);
+  blurredContext.filter = "none";
+
+  smoothContext.drawImage(
+    blurredContext.canvas,
+    poolWidth,
+    poolHeight,
+    poolWidth,
+    poolHeight,
+    0,
+    0,
+    width,
+    height,
+  );
+
+  frameContext.clearRect(0, 0, width, height);
+  frameContext.drawImage(smoothContext.canvas, 0, 0, width, height, 0, 0, width, height);
+  frameContext.filter = `blur(${smoothRadius}px)`;
+  frameContext.drawImage(smoothContext.canvas, 0, 0, width, height, 0, 0, width, height);
+  frameContext.filter = "none";
 
   ctx.save();
   ctx.beginPath();

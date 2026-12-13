@@ -32,14 +32,14 @@ Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetr�
 - **Capturas**: región (overlay con lupa 8×, rejilla de píxeles y color bajo el cursor),
   ventana y pantalla completa (monitor bajo el cursor o todos unidos).
 - **Edición rápida en la selección**: antes de guardar, la barra de la captura permite
-  **censurar** con bloque sólido, difuminado o pixelado, señalar con
+  **censurar** con bloque sólido, desenfoque (fuerte: oculta texto y caras) o pixelado, señalar con
   flecha, marcar con rectángulo, recortar de nuevo e insertar un emoji o una imagen, con
   deshacer.
 - **Salida**: copia al portapapeles y guardado PNG/JPG en `%USERPROFILE%\Pictures\guiño`
   con plantilla de nombre configurable, más miniatura flotante 5 s con acciones. Abrir el
   editor, fijar u OCR no guardan nada por su cuenta: solo se escribe al pulsar Guardar.
 - **Editor de anotaciones**: flecha, rectángulo, elipse, línea, lápiz, resaltador, texto, pasos
-  numerados, pixelado/desenfoque, **censurar** (bloque sólido, difuminado o pixelado),
+  numerados, pixelado/desenfoque, **censurar** (bloque sólido, desenfoque fuerte o pixelado),
   **stickers** (emoji o imagen), recorte, deshacer/rehacer, color y grosor. Al reeditar una captura ya guardada ofrece
   **Guardar copia** o **Reemplazar original**.
 - **Fijar en pantalla**: ventana sin bordes siempre visible, arrastrable, zoom con rueda.

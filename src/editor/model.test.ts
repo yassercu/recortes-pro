@@ -11,6 +11,7 @@ import {
   intersectRect,
   normalizeRect,
   redactBlurRadius,
+  redactDownscale,
   resizeBounds,
   scaleShape,
   shapeAt,
@@ -184,6 +185,25 @@ describe("redactBlurRadius", () => {
     expect(redactBlurRadius(1, 1)).toBe(24);
     expect(redactBlurRadius(0, 0)).toBe(24);
     expect(redactBlurRadius(10, 4)).toBe(24);
+  });
+});
+
+describe("redactDownscale", () => {
+  it("keeps a x8 floor so tiny boxes still shrink", () => {
+    expect(redactDownscale(1, 1)).toBe(8);
+    expect(redactDownscale(30, 30)).toBe(8);
+    expect(redactDownscale(0, 0)).toBe(8);
+  });
+
+  it("grows with the smaller side", () => {
+    expect(redactDownscale(240, 120)).toBe(20);
+    expect(redactDownscale(240, 120)).toBeGreaterThan(redactDownscale(60, 30));
+  });
+
+  it("is orientation independent and capped for large boxes", () => {
+    expect(redactDownscale(60, 240)).toBe(redactDownscale(240, 60));
+    expect(redactDownscale(1200, 600)).toBe(32);
+    expect(redactDownscale(4000, 4000)).toBe(32);
   });
 });
 

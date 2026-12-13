@@ -20,7 +20,7 @@ export const REDACT_MODES: readonly RedactMode[] = ["solid", "blur", "pixelate"]
 
 const REDACT_LABELS: Readonly<Record<RedactMode, string>> = {
   solid: "bloque sólido",
-  blur: "difuminar",
+  blur: "Desenfocar",
   pixelate: "pixelar",
 };
 
