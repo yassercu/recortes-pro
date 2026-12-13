@@ -7,28 +7,36 @@ App de escritorio Windows (Tauri 2 + Rust + Vite/TS) para capturar pantalla, ano
 hacer OCR y grabar MP4 con audio, con barra flotante, bandeja y atajos globales.
 
 ## Fase
-Lotes 1–6 implementados + rebrand a `guiño`; v0.1.4 en preparación (rebrand 0.1.1, fixes 0.1.2,
-atajos 0.1.3): edición rápida en la barra de la selección (censurar, señalar, marcar, recortar,
-emoji/imagen, deshacer) antes de guardar, formas nuevas `redact`/`sticker` reutilizadas por el
-editor, y guardado sin autoescritura (Editar/Fijar/OCR no guardan; el editor ofrece copia o
-reemplazo). Queda QA manual de GUI, firma de código y publicación en la Web Store.
+Lotes 1–6 + rebrand `guiño`; v0.1.5 empaquetada y verificada (0.1.1 rebrand, 0.1.2 fixes,
+0.1.3 atajos, 0.1.4 edición rápida en la captura): edición rápida en la barra de la selección
+(censurar con efecto elegible, señalar, marcar, recortar, emoji/imagen, deshacer) antes de
+guardar, formas `redact`/`sticker` reutilizadas por el editor, guardado sin autoescritura
+(Editar/Fijar/OCR no guardan; el editor ofrece copia o reemplazo), y sustitución opcional de
+Impr Pant. Queda QA manual de GUI, firma de código y publicación en la Web Store.
 
 ## Trabajo en curso (SIN COMMIT)
-Nada pendiente de código. v0.1.4 incluye: `CaptureIntent::Handoff` (ni guarda ni copia; alimenta
-Editar/Fijar/OCR), comando `finish_region_edited` (PNG aplanado en el webview, metadatos por
-cabeceras IPC), barra `#quick-tools` en el overlay, aplanado a resolución física con
-`drawShape`, `OutputState::capture_path` + `get_capture_path`, `SaveMode::Replace`, y en el
-editor botones «Censurar», stickers y «Guardar copia / Reemplazar original». Verificado en
-HEAD: tsc, 37 tests Vitest, clippy `-D warnings`, 126 tests Rust; falta el `tauri build` y la
-release. Ojo al disco: liberar `target/debug` antes de builds grandes.
+Nada pendiente de código. v0.1.5 arregla: (1) **ventanas en blanco** — `open_editor`,
+`open_pin`, `open_settings` y `open_welcome` construían la ventana en el hilo del comando y
+bloqueaban el webview; ahora `build()` corre en un hilo propio (patrón de `capture::request`).
+(2) **Censura con opciones**: `RedactShape.mode` ∈ {solid, blur, pixelate, translucent} con
+`#censor-popover` en overlay y editor. (3) **Barra del editor** con `flex-wrap` para que las
+acciones (Copiar/Guardar/Reemplazar/Fijar/OCR) nunca se corten. (4) **Impr Pant** opcional
+(`replace_print_screen`, por defecto off) registra `PrintScreen` → CapturaRegión.
+Verificado: tsc, 40 tests Vitest, clippy `-D warnings`, 129 tests Rust, `tauri build` OK, y en
+runtime (CDP): Ajustes abre, editor desde miniatura carga la imagen con «Guardar copia /
+Reemplazar original», menú de censura con 4 opciones, e Impr Pant abre la selección al activarlo.
+Ojo al disco: liberar `target/debug` antes de builds grandes.
 
 ## SIGUIENTE PASO
-1. Empaquetar 0.1.4, actualizar `release/` y publicar la release v0.1.4 en GitHub.
-2. QA manual en Windows 11: probar censurar/señalar/marcar/emoji en el overlay, que Editar/Fijar/OCR
-   no crean archivo, y «Guardar copia» vs «Reemplazar original» en el editor.
-3. QA del asistente/navegadores y de la bandeja (tooltip y Parar grabación sin grabación).
-4. Firmar el instalador (certificado de código) antes de distribuirlo.
-5. Opcional: renombrar el repo en GitHub (`recortes-pro` → `guino`) y sacar `release/` del
+1. Empaquetar/publicar la release v0.1.5 (hecho en este cierre: instalador + portable).
+2. QA manual en Windows 11: probar en el overlay censurar (los 4 efectos), señalar, marcar,
+   emoji, y que Editar/Fijar/OCR no crean archivo; en el editor, «Guardar copia» vs «Reemplazar original».
+3. Verificar el interruptor «Usar Impr Pant para capturar» desde Ajustes (y que Windows no abra
+   la Captura de pantalla con él activo). Nota: el registro de `PrintScreen` puede fallar si otra
+   app lo tiene tomado; el fallo se aísla y se registra por stderr.
+4. QA del asistente/navegadores y de la bandeja (tooltip y Parar grabación sin grabación).
+5. Firmar el instalador (certificado de código) antes de distribuirlo.
+6. Opcional: renombrar el repo en GitHub (`recortes-pro` → `guino`) y sacar `release/` del
    historial git si se quiere un repo ligero.
 
 ## No tocar sin leer
