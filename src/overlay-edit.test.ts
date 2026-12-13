@@ -22,7 +22,7 @@ describe("overlay quick tools", () => {
 });
 
 describe("censor effects", () => {
-  it("accepts only the four menu values", () => {
+  it("accepts only the three menu values", () => {
     for (const mode of REDACT_MODES) {
       expect(isRedactMode(mode)).toBe(true);
     }
@@ -36,7 +36,6 @@ describe("censor effects", () => {
       "bloque sólido",
       "difuminar",
       "pixelar",
-      "sombra",
     ]);
   });
 });

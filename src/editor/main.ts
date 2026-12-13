@@ -660,7 +660,7 @@ function wire(): void {
       if (value === undefined) {
         return;
       }
-      // Censor has four effects, so the button opens its menu instead of arming directly.
+      // Censor has three effects, so the button opens its menu instead of arming directly.
       if (value === "redact") {
         toggleCensorPopover();
         return;

@@ -9,6 +9,7 @@ import {
   intersectRect,
   rectBottom,
   rectRight,
+  redactBlurRadius,
   shapeBounds,
   type Rect,
   type RedactShape,
@@ -262,8 +263,7 @@ function drawArrowHead(
   ctx.fill();
 }
 
-/** Censor effect strengths: strong enough to hide text on a full-resolution capture. */
-const REDACT_BLUR_RADIUS = 28;
+/** Censor pixelation strength: strong enough to hide text on a full-resolution capture. */
 const REDACT_BLOCK = 24;
 
 /** Paints a censor box with the effect the shape was created with. */
@@ -273,12 +273,8 @@ function drawRedact(ctx: CanvasRenderingContext2D, scene: Scene, shape: RedactSh
       ctx.fillStyle = shape.color;
       ctx.fillRect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
       return;
-    case "translucent":
-      ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
-      ctx.fillRect(shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height);
-      return;
     case "blur":
-      drawBlur(ctx, scene, shape.rect, REDACT_BLUR_RADIUS);
+      drawRedactBlur(ctx, scene, shape.rect);
       return;
     case "pixelate":
       drawPixelate(ctx, scene, shape.rect, REDACT_BLOCK);
@@ -346,6 +342,101 @@ function drawBlur(ctx: CanvasRenderingContext2D, scene: Scene, rect: Rect, radiu
     clipped.height,
   );
   ctx.filter = "none";
+  ctx.restore();
+}
+
+/**
+ * Scratch canvases for {@link drawRedactBlur}, reused across frames to avoid per-drag churn.
+ *
+ * They are module state on purpose: rendering is synchronous on the UI thread, so no two
+ * censors can be blurring at the same time.
+ */
+const REDACT_SCRATCH: (HTMLCanvasElement | null)[] = [null, null, null];
+
+/** Context of the reusable scratch canvas `index`, resized (and therefore cleared) to fit. */
+function redactScratch(index: number, width: number, height: number): CanvasRenderingContext2D | null {
+  const canvas = REDACT_SCRATCH[index] ?? document.createElement("canvas");
+  REDACT_SCRATCH[index] = canvas;
+  if (canvas.width !== width) {
+    canvas.width = width;
+  }
+  if (canvas.height !== height) {
+    canvas.height = height;
+  }
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    return null;
+  }
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalAlpha = 1;
+  context.globalCompositeOperation = "source-over";
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.clearRect(0, 0, width, height);
+  return context;
+}
+
+/**
+ * Censor blur: a two-cycle downscale/upscale pyramid at image resolution.
+ *
+ * The generic {@link drawBlur} is a single soft pass scaled to the current zoom, which is
+ * right for the «Desenfocar» tool but leaves letter shapes readable at 1:1, and the canvas
+ * `blur()` filter cannot fix it: it samples transparent pixels outside the clamped bitmap,
+ * so a small blurred crop comes out semi-transparent and the sharp original leaks through the
+ * censored box. A downscale/upscale pyramid instead averages real pixels, stays fully opaque
+ * and is deterministic in every host:
+ *
+ * - the rect is copied 1:1 into an offscreen canvas, shrunk to `radius / 2` and stretched
+ *   back with bilinear smoothing, twice, so a glyph never survives the round trip;
+ * - the shrink factor comes from {@link redactBlurRadius} (24 px floor, 240 px cap), never
+ *   from `scene.view.scale`, so the overlay (scale ≈ 1/scaleX) and the flat export (scale 1)
+ *   hide exactly the same pixels;
+ * - the last stretch is drawn back under the caller's transform, which already maps image
+ *   pixels to CSS pixels, so no radius scaling is applied here.
+ */
+function drawRedactBlur(ctx: CanvasRenderingContext2D, scene: Scene, rect: Rect): void {
+  const frame: Rect = { x: 0, y: 0, width: scene.baseWidth, height: scene.baseHeight };
+  const clipped = intersectRect(rect, frame);
+  if (clipped === null) {
+    return;
+  }
+  const factor = Math.max(2, Math.round(redactBlurRadius(clipped.width, clipped.height) / 2));
+  const width = Math.max(1, Math.round(clipped.width));
+  const height = Math.max(1, Math.round(clipped.height));
+  const poolWidth = Math.max(1, Math.round(width / factor));
+  const poolHeight = Math.max(1, Math.round(height / factor));
+
+  const frameContext = redactScratch(0, width, height);
+  const poolContext = redactScratch(1, poolWidth, poolHeight);
+  const smoothContext = redactScratch(2, width, height);
+  if (frameContext === null || poolContext === null || smoothContext === null) {
+    return;
+  }
+
+  frameContext.drawImage(
+    scene.base,
+    clipped.x,
+    clipped.y,
+    clipped.width,
+    clipped.height,
+    0,
+    0,
+    width,
+    height,
+  );
+  // Two shrink/stretch cycles: each one averages a block of source pixels, so letters are
+  // gone after the first and the second only removes the residual blockiness.
+  for (let cycle = 0; cycle < 2; cycle += 1) {
+    poolContext.drawImage(frameContext.canvas, 0, 0, width, height, 0, 0, poolWidth, poolHeight);
+    smoothContext.drawImage(poolContext.canvas, 0, 0, poolWidth, poolHeight, 0, 0, width, height);
+    frameContext.drawImage(smoothContext.canvas, 0, 0, width, height, 0, 0, width, height);
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(clipped.x, clipped.y, clipped.width, clipped.height);
+  ctx.clip();
+  ctx.drawImage(frameContext.canvas, 0, 0, width, height, clipped.x, clipped.y, width, height);
   ctx.restore();
 }
 

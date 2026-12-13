@@ -101,10 +101,10 @@ export interface BlurShape extends ShapeBase {
 }
 
 /**
- * How a censor hides its area: an opaque brand-coloured block, a soft blur, a coarse
- * pixelation or a dark translucent shade.
+ * How a censor hides its area: an opaque black block, a heavy blur or a coarse pixelation.
+ * A see-through shade is deliberately absent: it leaves the text underneath readable.
  */
-export type RedactMode = "solid" | "blur" | "pixelate" | "translucent";
+export type RedactMode = "solid" | "blur" | "pixelate";
 
 /** Block that hides whatever is underneath (censor); `mode` picks how it hides it. */
 export interface RedactShape extends ShapeBase {
@@ -213,6 +213,18 @@ export function inflateRect(rect: Rect, amount: number): Rect {
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
+}
+
+/**
+ * Blur radius, in image pixels, for a censor blur of the given rect.
+ *
+ * A fixed radius that reads well on a full capture still leaves small text legible, so the
+ * radius follows the rect's smaller side: a 60×30 box gets 27 px while a whole frame stops
+ * at 240 px. The 24 px floor keeps even a tiny selection unreadable.
+ */
+export function redactBlurRadius(width: number, height: number): number {
+  const side = Math.min(Math.abs(width), Math.abs(height));
+  return Math.min(240, Math.max(24, side * 0.9));
 }
 
 /** Distance from `point` to the segment `start`–`end`. */

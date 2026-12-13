@@ -392,10 +392,6 @@
     0 0 / 8px 8px;
 }
 
-.censor-preview--translucent {
-  background: rgba(0, 0, 0, 0.62);
-}
-
 .censor-hint {
   margin: 2px 2px 0;
   color: var(--text-muted);

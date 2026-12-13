@@ -10,6 +10,7 @@ import {
   hitTestShape,
   intersectRect,
   normalizeRect,
+  redactBlurRadius,
   resizeBounds,
   scaleShape,
   shapeAt,
@@ -168,6 +169,24 @@ describe("state", () => {
   });
 });
 
+describe("redactBlurRadius", () => {
+  it("scales with the smaller side of a small selection", () => {
+    expect(redactBlurRadius(60, 30)).toBeGreaterThanOrEqual(27);
+    expect(redactBlurRadius(30, 60)).toBe(redactBlurRadius(60, 30));
+  });
+
+  it("caps a large selection so the pass stays cheap", () => {
+    expect(redactBlurRadius(1200, 600)).toBe(240);
+    expect(redactBlurRadius(4000, 4000)).toBe(240);
+  });
+
+  it("never drops below the 24 px floor", () => {
+    expect(redactBlurRadius(1, 1)).toBe(24);
+    expect(redactBlurRadius(0, 0)).toBe(24);
+    expect(redactBlurRadius(10, 4)).toBe(24);
+  });
+});
+
 describe("redact and sticker shapes", () => {
   it("creates a censor as an opaque black box", () => {
     const shape = createDragShape("redact", { x: 10, y: 20 }, { x: 40, y: 60 }, STYLE);
@@ -191,12 +210,12 @@ describe("redact and sticker shapes", () => {
       expect(blurred.color).toBe("#000000");
     }
 
-    const shaded = createDragShape("redact", { x: 0, y: 0 }, { x: 20, y: 20 }, {
+    const pixelated = createDragShape("redact", { x: 0, y: 0 }, { x: 20, y: 20 }, {
       ...STYLE,
-      redactMode: "translucent",
+      redactMode: "pixelate",
     });
-    if (shaded.kind === "redact") {
-      expect(shaded.mode).toBe("translucent");
+    if (pixelated.kind === "redact") {
+      expect(pixelated.mode).toBe("pixelate");
     }
   });
 
