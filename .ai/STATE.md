@@ -1,4 +1,4 @@
-<!-- lastCommit: 8b99694 | lastHarness: opencode | updatedAt: 2026-12-13T15:43:38.605Z -->
+<!-- lastCommit: 735cb20 | lastHarness: opencode | updatedAt: 2026-12-13T16:38:52.501Z -->
 
 # Estado — recortes-pro
 
@@ -7,8 +7,8 @@ App de escritorio Windows (Tauri 2 + Rust + Vite/TS) para capturar pantalla, ano
 hacer OCR y grabar MP4 con audio, con barra flotante, bandeja y atajos globales.
 
 ## Fase
-Lotes 1–6 + rebrand `guiño`; v0.1.5 empaquetada y verificada (0.1.1 rebrand, 0.1.2 fixes,
-0.1.3 atajos, 0.1.4 edición rápida en la captura): edición rápida en la barra de la selección
+Lotes 1–6 + rebrand `guiño`; v0.1.6 publicada (0.1.1 rebrand, 0.1.2 fixes,
+0.1.3 atajos, 0.1.4 edición rápida en la captura, 0.1.5 ventanas/blur opciones/Impr Pant): edición rápida en la barra de la selección
 (censurar con efecto elegible, señalar, marcar, recortar, emoji/imagen, deshacer) antes de
 guardar, formas `redact`/`sticker` reutilizadas por el editor, guardado sin autoescritura
 (Editar/Fijar/OCR no guardan; el editor ofrece copia o reemplazo), y sustitución opcional de
@@ -18,8 +18,10 @@ Impr Pant. Queda QA manual de GUI, firma de código y publicación en la Web Sto
 Nada pendiente de código. v0.1.5 arregla: (1) **ventanas en blanco** — `open_editor`,
 `open_pin`, `open_settings` y `open_welcome` construían la ventana en el hilo del comando y
 bloqueaban el webview; ahora `build()` corre en un hilo propio (patrón de `capture::request`).
-(2) **Censura con opciones**: `RedactShape.mode` ∈ {solid, blur, pixelate, translucent} con
-`#censor-popover` en overlay y editor. (3) **Barra del editor** con `flex-wrap` para que las
+(2) **Censura con opciones**: `RedactShape.mode` ∈ {solid, blur, pixelate} con
+`#censor-popover` en overlay y editor. En v0.1.6 el difuminado es adaptativo y mucho más fuerte
+(`redactBlurRadius` = min(240, max(24, lado_menor·0.9)), pirámide reducción/ampliación) y se
+quitó la opción de sombra (translucent). (3) **Barra del editor** con `flex-wrap` para que las
 acciones (Copiar/Guardar/Reemplazar/Fijar/OCR) nunca se corten. (4) **Impr Pant** opcional
 (`replace_print_screen`, por defecto off) registra `PrintScreen` → CapturaRegión.
 Verificado: tsc, 40 tests Vitest, clippy `-D warnings`, 129 tests Rust, `tauri build` OK, y en
