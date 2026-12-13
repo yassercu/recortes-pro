@@ -1,4 +1,4 @@
-<!-- lastCommit: a285445 | lastHarness: opencode | updatedAt: 2026-12-13T14:57:58.691Z -->
+<!-- lastCommit: 8b99694 | lastHarness: opencode | updatedAt: 2026-12-13T15:43:38.605Z -->
 
 # Estado — recortes-pro
 
