@@ -116,6 +116,9 @@
   position: absolute;
   z-index: 25;
   display: none;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  max-width: calc(100vw - 8px);
   align-items: center;
   gap: 2px;
   padding: 4px;

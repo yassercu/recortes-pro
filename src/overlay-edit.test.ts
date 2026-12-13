@@ -15,6 +15,8 @@ describe("overlay quick tools", () => {
     for (const tool of QUICK_TOOLS) {
       expect(isQuickTool(tool)).toBe(true);
     }
+    expect(QUICK_TOOLS).toEqual(["redact", "arrow", "rectangle", "blur"]);
+    expect(isQuickTool("blur")).toBe(true);
     for (const tool of ["select", "sticker", "pixelate", "", "redact "]) {
       expect(isQuickTool(tool)).toBe(false);
     }

@@ -3,12 +3,19 @@
   "project": "recortes-pro",
   "phase": "sin definir (rellenar en .ai/STATE.md)",
   "branch": "main",
-  "lastCommit": "7d8e95a",
+  "lastCommit": "f85801d",
   "lastHarness": "opencode",
-  "updatedAt": "2026-12-13T17:22:39.311Z",
+  "updatedAt": "2026-12-13T17:43:56.800Z",
   "nextStep": "Rellenar .ai/STATE.md con el estado real y el siguiente paso",
   "blockers": [],
   "inFlight": [],
   "verify": [],
-  "dirtyFiles": []
+  "dirtyFiles": [
+    " M README.md",
+    " M docs/SPEC.md",
+    " M src/overlay-edit.test.ts",
+    " M src/overlay-edit.ts",
+    " M src/overlay.html",
+    " M src/styles/overlay.css"
+  ]
 }

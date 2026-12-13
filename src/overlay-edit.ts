@@ -6,10 +6,13 @@
  */
 import type { Rect, RedactMode } from "./editor/model";
 
-/** Tools the overlay can drag out without opening the editor. */
-export type QuickTool = "redact" | "arrow" | "rectangle";
+/**
+ * Tools the overlay can drag out without opening the editor.
+ * `blur` is the editor's soft blur (fixed small radius); strong censoring is `redact` in blur mode.
+ */
+export type QuickTool = "redact" | "arrow" | "rectangle" | "blur";
 
-export const QUICK_TOOLS: readonly QuickTool[] = ["redact", "arrow", "rectangle"];
+export const QUICK_TOOLS: readonly QuickTool[] = ["redact", "arrow", "rectangle", "blur"];
 
 export function isQuickTool(value: string): value is QuickTool {
   return (QUICK_TOOLS as readonly string[]).includes(value);

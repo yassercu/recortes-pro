@@ -1,4 +1,4 @@
-<!-- lastCommit: 7d8e95a | lastHarness: opencode | updatedAt: 2026-12-13T17:22:39.311Z -->
+<!-- lastCommit: f85801d | lastHarness: opencode | updatedAt: 2026-12-13T17:43:56.800Z -->
 
 # Estado — recortes-pro
 
@@ -16,7 +16,16 @@ guardar, formas `redact`/`sticker` reutilizadas por el editor, guardado sin auto
 Impr Pant. Queda QA manual de GUI, firma de código y publicación en la Web Store.
 
 ## Trabajo en curso (SIN COMMIT)
-Nada pendiente de código; árbol limpio tras publicar v0.1.7 (`7d8e95a`). En 0.1.7 el efecto de
+Cambio pendiente de commit: **botón «Desenfocar» en la barra rápida** = desenfoque suave de 12 px
+(misma herramienta `blur` del editor, `drawBlur`); la censura fuerte sigue siendo Censurar →
+Desenfocar. Tocado: `QuickTool`/`QUICK_TOOLS` (+test), `src/overlay.html` (botón entre Marcar y
+Emoji), `.mini` con `flex-wrap` para que quepa en pantallas estrechas, README y `docs/SPEC.md`.
+`src/overlay.ts` no necesitó cambios: el listener `[data-quick]`, `drawShapes`, `flattenSelection`
+y el undo son genéricos. Verificado: tsc, 46 tests Vitest, `npm run build`; paridad medida sobre el
+bundle (0 píxeles distintos editor↔overlay, tanto blur suave como censura). Falta QA visual del
+reparto de la barra y decidir si se publica como 0.1.8.
+
+En 0.1.7 el efecto de
 censura difuminada se llama **Desenfocar** y usa radio adaptativo
 (`redactBlurRadius` = min(240, max(24, lado_menor·0.9))) más pirámide reducción/desenfoque/
 ampliación por mosaico (`redactDownscale`, tile 3×3, copias opacas para no filtrar alfa), de modo
