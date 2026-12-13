@@ -33,8 +33,6 @@ static PIN_SEQUENCE: AtomicU64 = AtomicU64::new(1);
 pub enum AnnotateError {
     #[error(transparent)]
     Handoff(#[from] crate::handoff::HandoffError),
-    #[error("no se pudo abrir la ventana: {0}")]
-    Window(String),
     #[error("la imagen recibida no es un PNG válido: {0}")]
     Decode(String),
     #[error("se esperaban los bytes PNG de la imagen editada")]
@@ -222,25 +220,31 @@ pub fn open_editor(app: AppHandle, id: u64) -> Result<(), String> {
     let (physical_width, physical_height) = area.physical((width, height));
     let x = area.rect.x + (area.rect.width as i32 - physical_width) / 2;
     let y = area.rect.y + (area.rect.height as i32 - physical_height) / 2;
+    let min_width = EDITOR_MIN_WIDTH.min(area.logical().0);
+    let min_height = EDITOR_MIN_HEIGHT.min(area.logical().1);
 
-    WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("editor.html".into()))
-        .title(format!("Editor — captura {id}"))
-        .inner_size(width, height)
-        .min_inner_size(
-            EDITOR_MIN_WIDTH.min(area.logical().0),
-            EDITOR_MIN_HEIGHT.min(area.logical().1),
-        )
-        .resizable(true)
-        .center()
-        .build()
-        .map_err(|err| AnnotateError::Window(err.to_string()).to_string())?;
-
-    if let Some(window) = app.get_webview_window(&label) {
-        window
-            .set_position(PhysicalPosition::new(x, y))
-            .map_err(|err| err.to_string())?;
-        window.set_focus().map_err(|err| err.to_string())?;
-    }
+    // Building a WebView2 window on the command thread blocks the event loop: the webview
+    // never loads and the invoke never resolves. Build it on a worker thread instead.
+    std::thread::spawn(move || {
+        let builder = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("editor.html".into()))
+            .title(format!("Editor — captura {id}"))
+            .inner_size(width, height)
+            .min_inner_size(min_width, min_height)
+            .resizable(true)
+            .center();
+        if let Err(err) = builder.build() {
+            eprintln!("[annotate] no se pudo abrir el editor {id}: {err}");
+            return;
+        }
+        if let Some(window) = app.get_webview_window(&label) {
+            if let Err(err) = window.set_position(PhysicalPosition::new(x, y)) {
+                eprintln!("[annotate] no se pudo colocar el editor {id}: {err}");
+            }
+            if let Err(err) = window.set_focus() {
+                eprintln!("[annotate] no se pudo enfocar el editor {id}: {err}");
+            }
+        }
+    });
     Ok(())
 }
 
@@ -260,29 +264,36 @@ pub fn open_pin(app: AppHandle, id: u64) -> Result<(), String> {
         let _ = existing.close();
     }
 
-    WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(format!("pin.html?id={id}").into()))
-        .title("Imagen fijada — guiño")
-        .inner_size(width, height)
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .shadow(false)
-        .resizable(false)
-        .maximizable(false)
-        .minimizable(false)
-        .focused(true)
-        .build()
-        .map_err(|err| AnnotateError::Window(err.to_string()).to_string())?;
-
-    if let Some(window) = app.get_webview_window(&label) {
-        window
-            .set_size(PhysicalSize::new(physical.0 as u32, physical.1 as u32))
-            .map_err(|err| err.to_string())?;
-        window
-            .set_position(PhysicalPosition::new(x, y))
-            .map_err(|err| err.to_string())?;
-    }
+    // Building a WebView2 window on the command thread blocks the event loop: the webview
+    // never loads and the invoke never resolves. Build it on a worker thread instead.
+    std::thread::spawn(move || {
+        let url = WebviewUrl::App(format!("pin.html?id={id}").into());
+        let builder = WebviewWindowBuilder::new(&app, &label, url)
+            .title("Imagen fijada — guiño")
+            .inner_size(width, height)
+            .decorations(false)
+            .transparent(true)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .shadow(false)
+            .resizable(false)
+            .maximizable(false)
+            .minimizable(false)
+            .focused(true);
+        if let Err(err) = builder.build() {
+            eprintln!("[annotate] no se pudo fijar la captura {id}: {err}");
+            return;
+        }
+        if let Some(window) = app.get_webview_window(&label) {
+            let size = PhysicalSize::new(physical.0 as u32, physical.1 as u32);
+            if let Err(err) = window.set_size(size) {
+                eprintln!("[annotate] no se pudo dimensionar el pin de {id}: {err}");
+            }
+            if let Err(err) = window.set_position(PhysicalPosition::new(x, y)) {
+                eprintln!("[annotate] no se pudo colocar el pin de {id}: {err}");
+            }
+        }
+    });
     Ok(())
 }
 

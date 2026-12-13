@@ -18,6 +18,8 @@ export interface Settings {
   showThumbnail: boolean;
   playSound: boolean;
   autostart: boolean;
+  /** Opt-in: Print Screen also captures a region (replaces the Windows shortcut). */
+  replacePrintScreen: boolean;
   fullscreenAllMonitors: boolean;
   defaultAudioMode: AudioMode;
   fps: number;

@@ -46,6 +46,8 @@ pub struct Settings {
     pub show_thumbnail: bool,
     pub play_sound: bool,
     pub autostart: bool,
+    /// Opt-in: also bind Print Screen to region capture (replaces the Windows shortcut).
+    pub replace_print_screen: bool,
     /// Fullscreen captures stitch every monitor instead of using the one under the cursor.
     pub fullscreen_all_monitors: bool,
     pub default_audio_mode: AudioMode,
@@ -75,6 +77,7 @@ impl Default for Settings {
             show_thumbnail: true,
             play_sound: true,
             autostart: false,
+            replace_print_screen: false,
             fullscreen_all_monitors: false,
             default_audio_mode: AudioMode::None,
             fps: 30,
@@ -368,6 +371,25 @@ mod tests {
         // The rest of the set is not partially rewritten either.
         assert_eq!(settings.hotkey_capture_window, "Ctrl+Alt+V");
         assert_eq!(settings.hotkey_capture_fullscreen, "Ctrl+Alt+T");
+    }
+
+    #[test]
+    fn print_screen_replacement_is_opt_in() {
+        // Settings written before this field existed must not enable it.
+        let settings: Settings = serde_json::from_str(r#"{"fps": 60}"#).expect("deserializa");
+        assert!(!settings.replace_print_screen);
+        let json = serde_json::to_value(Settings::default()).expect("serializa");
+        assert_eq!(json["replacePrintScreen"], serde_json::json!(false));
+    }
+
+    #[test]
+    fn print_screen_replacement_round_trips_and_survives_sanitizing() {
+        let settings = Settings { replace_print_screen: true, ..Settings::default() };
+        let json = serde_json::to_value(&settings).expect("serializa");
+        assert_eq!(json["replacePrintScreen"], serde_json::json!(true));
+        let back: Settings = serde_json::from_value(json).expect("deserializa");
+        assert_eq!(back, settings);
+        assert!(settings.sanitized().replace_print_screen);
     }
 
     #[test]

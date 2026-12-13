@@ -69,6 +69,7 @@ function render(settings: Settings): void {
   setRadio("fps", String(settings.fps));
   byId<HTMLSelectElement>("defaultAudioMode").value = settings.defaultAudioMode;
   input("autostart").checked = settings.autostart;
+  input("replacePrintScreen").checked = settings.replacePrintScreen;
   input("accentColor").value = settings.accentColor;
   previewAccent(settings.accentColor);
 }
@@ -97,6 +98,7 @@ function readForm(base: Settings): Settings {
     defaultAudioMode: byId<HTMLSelectElement>("defaultAudioMode").value as AudioMode,
     fps: Number.parseInt(readRadio<string>("fps") ?? "30", 10),
     autostart: input("autostart").checked,
+    replacePrintScreen: input("replacePrintScreen").checked,
     accentColor: input("accentColor").value,
   };
 }

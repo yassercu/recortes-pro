@@ -117,15 +117,21 @@ fn open_settings(app: &AppHandle) -> Result<(), String> {
         return window.set_focus().map_err(|err| err.to_string());
     }
 
-    WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
-        .title("Ajustes — guiño")
-        .inner_size(480.0, 620.0)
-        .min_inner_size(440.0, 540.0)
-        .resizable(true)
-        .center()
-        .build()
-        .map(|_| ())
-        .map_err(|err| format!("no se pudo abrir ajustes: {err}"))
+    // Building a WebView2 window on the command thread blocks the event loop: the webview
+    // never loads and the invoke never resolves. Build it on a worker thread instead.
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let builder = WebviewWindowBuilder::new(&handle, "settings", WebviewUrl::App("settings.html".into()))
+            .title("Ajustes — guiño")
+            .inner_size(480.0, 620.0)
+            .min_inner_size(440.0, 540.0)
+            .resizable(true)
+            .center();
+        if let Err(err) = builder.build() {
+            eprintln!("[actions] no se pudo abrir ajustes: {err}");
+        }
+    });
+    Ok(())
 }
 
 /// Step the wizard must jump to once its webview is ready.
@@ -152,18 +158,24 @@ pub fn open_welcome(app: &AppHandle, step: Option<u8>) -> Result<(), String> {
         *state.0.lock().map_err(|_| "estado del asistente bloqueado".to_string())? = step;
     }
 
-    WebviewWindowBuilder::new(app, "welcome", WebviewUrl::App("welcome.html".into()))
-        .title("Bienvenido — guiño")
-        .inner_size(640.0, 520.0)
-        .min_inner_size(600.0, 480.0)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .resizable(false)
-        .center()
-        .build()
-        .map(|_| ())
-        .map_err(|err| format!("no se pudo abrir el asistente: {err}"))
+    // Building a WebView2 window on the command thread blocks the event loop: the webview
+    // never loads and the invoke never resolves. Build it on a worker thread instead.
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let builder = WebviewWindowBuilder::new(&handle, "welcome", WebviewUrl::App("welcome.html".into()))
+            .title("Bienvenido — guiño")
+            .inner_size(640.0, 520.0)
+            .min_inner_size(600.0, 480.0)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .resizable(false)
+            .center();
+        if let Err(err) = builder.build() {
+            eprintln!("[actions] no se pudo abrir el asistente: {err}");
+        }
+    });
+    Ok(())
 }
 
 #[tauri::command]

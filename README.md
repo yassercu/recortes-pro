@@ -45,6 +45,8 @@ Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetr�
 - **OCR**: `Windows.Media.Ocr` sobre la última captura, texto al portapapeles.
 - **Grabación**: MP4 H.264 de región, ventana o monitor; audio sin sonido, sistema (WASAPI
   loopback), micrófono o ambos; 30/60 fps; barra de control con pausa y parada.
+- **Impr Pant opcional**: activa «Usar Impr Pant para capturar» en **Ajustes → Sistema** y la
+  tecla Impr Pant pasa a lanzar la captura de región en lugar de la captura de Windows.
 - **Bandeja del sistema** con menú de capturas, grabación, ajustes, integración con navegador y salida.
 - **Enlaces profundos** `guino://capture?mode=region|window|fullscreen|record|toolbar|settings`
   (también acepta el antiguo `recortes://`).
@@ -62,6 +64,10 @@ Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetr�
 | Grabar / detener          | `Ctrl+Alt+G`      |
 | Parar grabación           | `Ctrl+Alt+P`      |
 | Ocultar la barra          | `Esc`             |
+
+Además, **Ajustes → Sistema → Usar Impr Pant para capturar** (desactivado por defecto) registra
+Impr Pant como atajo extra de captura de región; si Windows ya lo tiene tomado, guiño lo anota
+en el log y el resto de atajos siguen funcionando.
 
 Todos se pueden cambiar en **Ajustes → Atajos globales** (haz clic en el atajo y pulsa la
 combinación). El menú de la bandeja muestra cada atajo junto a su acción, y el tooltip del
