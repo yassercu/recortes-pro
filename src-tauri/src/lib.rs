@@ -125,6 +125,7 @@ pub fn run() {
             capture::get_overlay_info,
             capture::get_overlay_frame,
             capture::finish_region,
+            capture::finish_region_edited,
             capture::finish_window,
             capture::cancel_region,
             capture::set_capture_delay,

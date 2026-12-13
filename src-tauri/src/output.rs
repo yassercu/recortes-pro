@@ -156,7 +156,9 @@ pub fn deliver(
 
     app.state::<OutputState>().update(&record, preview)?;
 
-    if settings.show_thumbnail {
+    // A handoff (editor/pin/OCR) opens its own window: the floating thumbnail would only
+    // cover it, and nothing was written to disk anyway.
+    if settings.show_thumbnail && !matches!(intent, CaptureIntent::Handoff) {
         if let Err(err) = show_thumbnail(app, &record) {
             eprintln!("[output] no se pudo mostrar la miniatura: {err}");
         }

@@ -54,8 +54,11 @@ export const setCaptureDelay = (seconds: number): Promise<void> =>
 
 export type CaptureMode = "region" | "window" | "fullscreen" | "record";
 
-/** `both` saves (and copies when enabled), `copy`/`save` override the settings. */
-export type CaptureIntent = "both" | "copy" | "save";
+/**
+ * `both` saves (and copies when enabled), `copy`/`save` override the settings and
+ * `handoff` only feeds a post action (editor/pin/OCR) without writing anything.
+ */
+export type CaptureIntent = "both" | "copy" | "save" | "handoff";
 
 /** Physical pixels, virtual-desktop coordinates. */
 export interface Rect {
@@ -125,6 +128,31 @@ export const finishRegion = (
   intent: CaptureIntent,
   post: PostAction | null = null,
 ): Promise<void> => invoke<void>("finish_region", { index, ...rect, intent, post });
+
+/**
+ * Finishes a region the overlay already flattened (shapes painted in).
+ *
+ * The PNG travels as the raw IPC body, so the metadata rides in headers — a raw body
+ * cannot carry JSON arguments (same channel as `saveEdited`). The Rust command
+ * `finish_region_edited` reads them back from `Request::headers`.
+ */
+export const finishRegionEdited = (
+  index: number,
+  png: Uint8Array,
+  rect: Rect,
+  intent: CaptureIntent,
+  post: PostAction | null = null,
+): Promise<void> => {
+  const headers: Record<string, string> = {
+    "x-index": String(index),
+    "x-rect": `${rect.x},${rect.y},${rect.width},${rect.height}`,
+    "x-intent": intent,
+  };
+  if (post !== null) {
+    headers["x-post"] = post;
+  }
+  return invoke<void>("finish_region_edited", png, { headers });
+};
 
 export const finishWindow = (index: number, x: number, y: number): Promise<void> =>
   invoke<void>("finish_window", { index, x, y });

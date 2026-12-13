@@ -27,6 +27,27 @@
     </div>
 
     <div class="mini" id="mini">
+      <div class="mini-group" id="quick-tools">
+        <button class="mini-btn" type="button" data-quick="redact" title="Censurar con un bloque opaco">
+          <span class="icon" data-icon="censor"></span>Censurar
+        </button>
+        <button class="mini-btn" type="button" data-quick="arrow" title="Señalar con una flecha">
+          <span class="icon" data-icon="arrow"></span>Señalar
+        </button>
+        <button class="mini-btn" type="button" data-quick="rectangle" title="Marcar con un rectángulo">
+          <span class="icon" data-icon="square"></span>Marcar
+        </button>
+        <button class="mini-btn" type="button" data-quick="sticker" id="btn-sticker" title="Insertar un emoji o una imagen" aria-haspopup="true" aria-expanded="false">
+          <span class="icon" data-icon="sticker"></span>Emoji
+        </button>
+        <button class="mini-btn" type="button" data-action="recrop" title="Volver a elegir la región">
+          <span class="icon" data-icon="crop"></span>Recortar
+        </button>
+        <button class="mini-btn" type="button" data-action="undo" title="Deshacer el último cambio" disabled>
+          <span class="icon" data-icon="undo"></span>Deshacer
+        </button>
+      </div>
+      <span class="mini-sep"></span>
       <button class="mini-btn mini-btn--accent" type="button" data-intent="copy">
         <span class="icon" data-icon="copy"></span>Copiar
       </button>
@@ -45,6 +66,26 @@
       </button>
       <span class="mini-sep"></span>
       <button class="mini-btn mini-btn--ghost" type="button" data-action="cancel">Cancelar</button>
+    </div>
+
+    <div class="sticker-popover" id="sticker-popover" role="dialog" aria-label="Emoji o imagen" hidden>
+      <div class="sticker-grid">
+        <button class="sticker-emoji" type="button" data-emoji="😀" title="Sonrisa">😀</button>
+        <button class="sticker-emoji" type="button" data-emoji="😂" title="Risa">😂</button>
+        <button class="sticker-emoji" type="button" data-emoji="👍" title="Bien">👍</button>
+        <button class="sticker-emoji" type="button" data-emoji="👎" title="Mal">👎</button>
+        <button class="sticker-emoji" type="button" data-emoji="❤️" title="Corazón">❤️</button>
+        <button class="sticker-emoji" type="button" data-emoji="⭐" title="Estrella">⭐</button>
+        <button class="sticker-emoji" type="button" data-emoji="✅" title="Hecho">✅</button>
+        <button class="sticker-emoji" type="button" data-emoji="❌" title="Error">❌</button>
+        <button class="sticker-emoji" type="button" data-emoji="⚠️" title="Atención">⚠️</button>
+        <button class="sticker-emoji" type="button" data-emoji="🔒" title="Bloqueado">🔒</button>
+        <button class="sticker-emoji" type="button" data-emoji="➡️" title="Derecha">➡️</button>
+        <button class="sticker-emoji" type="button" data-emoji="❓" title="Pregunta">❓</button>
+      </div>
+      <button class="mini-btn" type="button" id="sticker-file" title="Usar una imagen del disco">
+        <span class="icon" data-icon="folder"></span>Elegir imagen…
+      </button>
     </div>
 
     <div class="mini rec-mini" id="rec-mini">

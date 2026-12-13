@@ -191,6 +191,17 @@
   color: var(--text-muted);
 }
 
+.mini-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.mini-btn.is-active {
+  color: var(--brand-accent);
+  background: rgba(201, 244, 88, 0.16);
+}
+
 .mini-sep {
   width: 1px;
   height: 18px;
@@ -261,6 +272,51 @@
   color: var(--text-primary);
   font-family: var(--font-ui);
   font-size: 10.5px;
+}
+
+/* Sticker palette (emoji + image), same set as the editor. */
+.sticker-popover {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: rgba(20, 32, 27, 0.98);
+  box-shadow: var(--shadow-pop);
+}
+
+.sticker-popover[hidden] {
+  display: none;
+}
+
+.sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 28px);
+  gap: 4px;
+}
+
+.sticker-emoji {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  font-family: "Segoe UI Emoji", "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1;
+  transition: background var(--motion-fast) var(--ease-out);
+}
+
+.sticker-emoji:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sticker-popover .mini-btn {
+  justify-content: flex-start;
+  background: rgba(255, 255, 255, 0.05);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2,7 +2,9 @@
  * Freeze-frame selection overlay: region mode (drag/resize + magnifier) and
  * window mode (hover highlight + click). One window per monitor.
  */
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { open } from "@tauri-apps/plugin-dialog";
 import {
   cancelRecordSelection,
   cancelRegion,
@@ -11,6 +13,7 @@ import {
   finishRecordRegion,
   finishRecordWindow,
   finishRegion,
+  finishRegionEdited,
   finishWindow,
   getOverlayFrame,
   getOverlayInfo,
@@ -24,6 +27,15 @@ import {
   type WindowInfo,
 } from "./lib/api";
 import { mountIcons } from "./lib/icons";
+import {
+  createStickerShape,
+  shapeBounds,
+  type Shape,
+  type ToolName,
+} from "./editor/model";
+import { drawShape, preloadSticker, type Scene } from "./editor/render";
+import { ToolController, type ToolContext } from "./editor/tools";
+import { isQuickTool, stickerRect } from "./overlay-edit";
 
 const ACCENT = "#C9F458";
 const DIM = "rgba(8, 14, 11, 0.55)";
@@ -34,6 +46,8 @@ const ZOOM = 8;
 const MAG_SIZE = 120;
 const MAG_SPAN = MAG_SIZE / ZOOM;
 const MAG_GAP = 20;
+/** Style of the quick shapes drawn in the overlay (censoring always uses black). */
+const QUICK_STYLE = { color: ACCENT, strokeWidth: 3 };
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
@@ -81,6 +95,8 @@ const windowChip = byId<HTMLDivElement>("window-chip");
 const windowTitle = byId<HTMLSpanElement>("window-title");
 const windowApp = byId<HTMLSpanElement>("window-app");
 const mini = byId<HTMLDivElement>("mini");
+const stickerPopover = byId<HTMLDivElement>("sticker-popover");
+const stickerButton = byId<HTMLButtonElement>("btn-sticker");
 const recMini = byId<HTMLDivElement>("rec-mini");
 const recAudio = byId<HTMLSelectElement>("rec-audio");
 const recFps = byId<HTMLSelectElement>("rec-fps");
@@ -122,6 +138,19 @@ let pickedPoint: Point | null = null;
 let busy = false;
 let recordAudio: AudioMode = "none";
 let recordFps = 30;
+
+/* --- Quick editing (shapes live in physical frame pixels) --------------- */
+let shapes: Shape[] = [];
+let editTool: ToolName | null = null;
+let selectedId: string | null = null;
+/** Source of the last inserted sticker (emoji `null`, image its asset URL). */
+let stickerSrc: string | null = null;
+/** Snapshots taken before every committed change; the pop is the undo. */
+let undoStack: Shape[][] = [];
+/** Live shapes of a move/resize drag, cleared on pointer-up. */
+let preview: Shape[] | null = null;
+/** Shape being dragged out, not committed yet. */
+let draft: Shape | null = null;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
@@ -240,6 +269,294 @@ function toPhysicalY(cssY: number): number {
   return Math.floor(cssY * scaleY);
 }
 
+/** Physical pixel point for a CSS pointer position. */
+function physicalPoint(point: Point): Point {
+  return { x: toPhysicalX(point.x), y: toPhysicalY(point.y) };
+}
+
+/** Current selection in physical pixels, clamped to the frozen frame. */
+function physicalSelection(): Rect | null {
+  if (selection === null) {
+    return null;
+  }
+  const x = clamp(toPhysicalX(selection.x), 0, Math.max(0, frameWidth - 1));
+  const y = clamp(toPhysicalY(selection.y), 0, Math.max(0, frameHeight - 1));
+  const width = clamp(Math.max(1, Math.round(selection.width * scaleX)), 1, Math.max(1, frameWidth - x));
+  const height = clamp(Math.max(1, Math.round(selection.height * scaleY)), 1, Math.max(1, frameHeight - y));
+  return { x, y, width, height };
+}
+
+function selectedShape(list: readonly Shape[]): Shape | null {
+  if (selectedId === null) {
+    return null;
+  }
+  return list.find((shape) => shape.id === selectedId) ?? null;
+}
+
+/**
+ * Bridges the editor's tool state machine to the overlay: the editor works with
+ * `EditorState`, the overlay keeps a plain array plus the undo snapshots.
+ */
+const toolContext: ToolContext = {
+  state: () => ({ shapes, nextStep: 1 }),
+  style: () => QUICK_STYLE,
+  selectedId: () => selectedId,
+  select: (id) => {
+    selectedId = id;
+  },
+  commit: (next) => {
+    if (next.shapes !== shapes) {
+      undoStack.push(shapes.slice());
+    }
+    shapes = next.shapes.slice();
+    syncQuickButtons();
+  },
+  showDraft: (shape) => {
+    draft = shape;
+  },
+  showPreview: (next) => {
+    preview = next === null ? null : next.shapes.slice();
+  },
+  cropPreview: () => undefined,
+  applyCrop: () => undefined,
+  beginText: () => undefined,
+  setCursor: (cursor) => {
+    canvas.style.cursor = cursor;
+  },
+};
+
+const toolbox = new ToolController(toolContext);
+
+function setEditTool(next: ToolName | null): void {
+  editTool = editTool === next ? null : next;
+  toolbox.cancel();
+  draft = null;
+  preview = null;
+  if (editTool !== "select") {
+    selectedId = null;
+  }
+  closeStickerPopover();
+  canvas.style.cursor = editTool === null ? "crosshair" : editTool === "select" ? "default" : "crosshair";
+  syncQuickButtons();
+  draw();
+}
+
+/** Esc: drops the tool, the in-flight shape and the selection of a shape. */
+function clearEditing(): void {
+  toolbox.cancel();
+  editTool = null;
+  selectedId = null;
+  draft = null;
+  preview = null;
+  closeStickerPopover();
+  canvas.style.cursor = "crosshair";
+  syncQuickButtons();
+  draw();
+}
+
+function undoEdit(): void {
+  const snapshot = undoStack.pop();
+  if (snapshot === undefined) {
+    return;
+  }
+  shapes = snapshot;
+  selectedId = null;
+  preview = null;
+  draft = null;
+  syncQuickButtons();
+  draw();
+}
+
+/** «Recortar»: back to picking a region; the shapes stay for the next selection. */
+function recrop(): void {
+  toolbox.cancel();
+  editTool = null;
+  selectedId = null;
+  draft = null;
+  preview = null;
+  selection = null;
+  closeStickerPopover();
+  syncQuickButtons();
+  draw();
+  updateChrome();
+}
+
+function closeStickerPopover(): void {
+  stickerPopover.hidden = true;
+  stickerButton.setAttribute("aria-expanded", "false");
+}
+
+function toggleStickerPopover(): void {
+  if (!stickerPopover.hidden) {
+    closeStickerPopover();
+    return;
+  }
+  const bounds = stickerButton.getBoundingClientRect();
+  stickerPopover.hidden = false;
+  const width = stickerPopover.offsetWidth;
+  const height = stickerPopover.offsetHeight;
+  stickerPopover.style.left = `${clamp(Math.round(bounds.left), 4, Math.max(4, cssWidth - width - 4))}px`;
+  stickerPopover.style.top = `${clamp(Math.round(bounds.bottom + 6), 4, Math.max(4, cssHeight - height - 4))}px`;
+  stickerButton.setAttribute("aria-expanded", "true");
+}
+
+/** Inserts the sticker centred in the selection and leaves it ready to move. */
+function insertSticker(glyph: string, src: string | null): void {
+  if (selection === null) {
+    return;
+  }
+  const physical = physicalSelection();
+  if (physical === null) {
+    return;
+  }
+  stickerSrc = src;
+  const shape = createStickerShape(stickerRect(physical), glyph, stickerSrc, QUICK_STYLE);
+  undoStack.push(shapes.slice());
+  shapes = [...shapes, shape];
+  selectedId = shape.id;
+  editTool = "select";
+  closeStickerPopover();
+  syncQuickButtons();
+  draw();
+}
+
+/** Native picker → asset URL → decoded image, so the flatten can paint it at once. */
+async function pickStickerImage(): Promise<void> {
+  const picked = await open({
+    title: "Elegir imagen",
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Imágenes", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
+  });
+  const path = Array.isArray(picked) ? picked[0] : picked;
+  if (path === undefined || path === null) {
+    return;
+  }
+  const src = convertFileSrc(path);
+  await preloadSticker(src);
+  insertSticker("", src);
+}
+
+function syncQuickButtons(): void {
+  const enabled = mode === "region" && !busy;
+  mini.querySelectorAll<HTMLButtonElement>("[data-quick]").forEach((button) => {
+    button.disabled = !enabled;
+    const active = button.dataset["quick"] === editTool;
+    button.classList.toggle("is-active", active);
+    if (button.dataset["quick"] !== "sticker") {
+      button.setAttribute("aria-pressed", String(active));
+    }
+  });
+  const recropButton = mini.querySelector<HTMLButtonElement>('[data-action="recrop"]');
+  if (recropButton !== null) {
+    recropButton.disabled = !enabled;
+  }
+  const undoButton = mini.querySelector<HTMLButtonElement>('[data-action="undo"]');
+  if (undoButton !== null) {
+    undoButton.disabled = !enabled || undoStack.length === 0;
+  }
+}
+
+/** Draws the committed shapes, the draft and the selected box, clipped to the selection. */
+function drawShapes(): void {
+  if (selection === null) {
+    return;
+  }
+  const visible = preview ?? shapes;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(selection.x, selection.y, selection.width, selection.height);
+  ctx.clip();
+  // CSS → physical: the shapes are stored in frame pixels, the canvas paints CSS ones.
+  ctx.scale(1 / scaleX, 1 / scaleY);
+  const scene: Scene = {
+    base: sourceCanvas,
+    baseWidth: frameWidth,
+    baseHeight: frameHeight,
+    shapes: visible,
+    view: { scale: 1 / scaleX, offsetX: 0, offsetY: 0 },
+    selectedId,
+    draft,
+    crop: null,
+  };
+  for (const shape of visible) {
+    drawShape(ctx, shape, scene);
+  }
+  if (draft !== null) {
+    drawShape(ctx, draft, scene);
+  }
+  ctx.restore();
+
+  const selected = selectedShape(visible);
+  if (selected === null) {
+    return;
+  }
+  const bounds = shapeBounds(selected);
+  ctx.save();
+  ctx.strokeStyle = ACCENT;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 3]);
+  ctx.strokeRect(
+    bounds.x / scaleX - 1,
+    bounds.y / scaleY - 1,
+    bounds.width / scaleX + 2,
+    bounds.height / scaleY + 2,
+  );
+  ctx.restore();
+}
+
+/**
+ * Flattens the selection into a PNG at native resolution: the frozen frame cropped at the
+ * physical selection plus every shape painted in physical coordinates.
+ */
+async function flattenSelection(physical: Rect): Promise<Uint8Array> {
+  const output = document.createElement("canvas");
+  output.width = Math.max(1, physical.width);
+  output.height = Math.max(1, physical.height);
+  const outputContext = output.getContext("2d");
+  if (outputContext === null) {
+    throw new Error("No se pudo crear el lienzo de la selección");
+  }
+  outputContext.drawImage(
+    sourceCanvas,
+    physical.x,
+    physical.y,
+    output.width,
+    output.height,
+    0,
+    0,
+    output.width,
+    output.height,
+  );
+  outputContext.save();
+  outputContext.beginPath();
+  outputContext.rect(0, 0, output.width, output.height);
+  outputContext.clip();
+  outputContext.translate(-physical.x, -physical.y);
+  const scene: Scene = {
+    base: sourceCanvas,
+    baseWidth: frameWidth,
+    baseHeight: frameHeight,
+    shapes,
+    view: { scale: 1, offsetX: 0, offsetY: 0 },
+    selectedId: null,
+    draft: null,
+    crop: null,
+  };
+  for (const shape of shapes) {
+    drawShape(outputContext, shape, scene);
+  }
+  outputContext.restore();
+
+  const blob = await new Promise<Blob | null>((resolve) => {
+    output.toBlob((value) => resolve(value), "image/png");
+  });
+  if (blob === null) {
+    throw new Error("No se pudo exportar la selección a PNG");
+  }
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
 /** Absolute (virtual-desktop) physical rect of a window, for hit-testing. */
 function windowAt(point: Point): WindowInfo | null {
   const absoluteX = monitor.x + toPhysicalX(point.x);
@@ -316,6 +633,9 @@ function drawSelection(): void {
   }
   ctx.restore();
 
+  // Quick edits are painted under the selection border so the handles stay visible.
+  drawShapes();
+
   ctx.strokeStyle = ACCENT;
   ctx.lineWidth = 1.5;
   ctx.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
@@ -384,6 +704,9 @@ function placeMini(element: HTMLElement): void {
 
 function positionMiniToolbar(): void {
   const recording = mode === "record";
+  if (selection === null) {
+    closeStickerPopover();
+  }
   mini.classList.toggle("is-visible", !recording && selection !== null);
   recMini.classList.toggle("is-visible", recording);
   if (recording) {
@@ -515,6 +838,19 @@ function updateWindowChip(): void {
 function onPointerMove(event: PointerEvent): void {
   pointer = { x: event.clientX, y: event.clientY };
 
+  if (editTool !== null && selection !== null && mode === "region") {
+    if (toolbox.active) {
+      toolbox.pointerMove(physicalPoint(pointer));
+      draw();
+    } else if (editTool === "select") {
+      toolbox.hover(physicalPoint(pointer));
+    } else {
+      canvas.style.cursor = "crosshair";
+    }
+    updateMagnifier();
+    return;
+  }
+
   if (drag !== null) {
     if (drag.kind === "new") {
       selection = normalize(drag.start, pointer);
@@ -566,6 +902,12 @@ function onPointerDown(event: PointerEvent): void {
     return;
   }
 
+  if (editTool !== null && selection !== null && mode === "region") {
+    toolbox.pointerDown(editTool, physicalPoint(pointer));
+    draw();
+    return;
+  }
+
   const handle = handleAt(pointer);
   if (handle !== null && selection !== null) {
     drag = { kind: "resize", handle, start: pointer, origin: selection };
@@ -588,6 +930,14 @@ function onPointerDown(event: PointerEvent): void {
 }
 
 function onPointerUp(event: PointerEvent): void {
+  if (editTool !== null && selection !== null && mode === "region" && toolbox.active) {
+    pointer = { x: event.clientX, y: event.clientY };
+    toolbox.pointerUp(physicalPoint(pointer));
+    draw();
+    updateChrome();
+    updateMagnifier();
+    return;
+  }
   if (drag === null) {
     return;
   }
@@ -633,20 +983,23 @@ function nudge(deltaX: number, deltaY: number): void {
 }
 
 async function confirm(intent: CaptureIntent, post: PostAction | null = null): Promise<void> {
-  if (selection === null || busy) {
+  const physical = physicalSelection();
+  if (physical === null || busy) {
     return;
   }
   busy = true;
-  const physical: Rect = {
-    x: toPhysicalX(selection.x),
-    y: toPhysicalY(selection.y),
-    width: Math.max(1, Math.round(selection.width * scaleX)),
-    height: Math.max(1, Math.round(selection.height * scaleY)),
-  };
+  syncQuickButtons();
   try {
-    await finishRegion(monitorIndex, physical, intent, post);
+    if (shapes.length === 0) {
+      await finishRegion(monitorIndex, physical, intent, post);
+    } else {
+      // Shapes are flattened here, at native resolution, so Rust only decodes the PNG.
+      const png = await flattenSelection(physical);
+      await finishRegionEdited(monitorIndex, png, physical, intent, post);
+    }
   } catch (error) {
     busy = false;
+    syncQuickButtons();
     logError("confirmar selección", error);
   }
 }
@@ -799,6 +1152,11 @@ function onKeyDown(event: KeyboardEvent): void {
   switch (event.key) {
     case "Escape":
       event.preventDefault();
+      // First Esc leaves the quick tool; a second one closes the overlay.
+      if (editTool !== null || selectedId !== null) {
+        clearEditing();
+        break;
+      }
       cancel();
       break;
     case "Enter":
@@ -844,9 +1202,16 @@ function wire(): void {
   canvas.addEventListener("pointerleave", () => {
     magnifier.hidden = true;
     magnifierInfo.style.display = "none";
+    // A shape drag left half-way (pointer released outside) is dropped, never committed.
+    if (editTool !== null && toolbox.active) {
+      toolbox.cancel();
+      draft = null;
+      preview = null;
+      draw();
+    }
   });
   canvas.addEventListener("dblclick", (event) => {
-    if (mode !== "region" || selection === null) {
+    if (mode !== "region" || selection === null || editTool !== null) {
       return;
     }
     const point = { x: event.clientX, y: event.clientY };
@@ -867,11 +1232,35 @@ function wire(): void {
     button.addEventListener("click", () => {
       const post = button.dataset["post"];
       if (post === "edit" || post === "pin" || post === "ocr") {
-        void confirm("both", post);
+        // Handoff: the editor/pin/OCR gets the pixels, nothing is saved automatically.
+        void confirm("handoff", post);
       }
     });
   });
+  mini.querySelectorAll<HTMLButtonElement>("[data-quick]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const quick = button.dataset["quick"] ?? "";
+      if (quick === "sticker") {
+        toggleStickerPopover();
+        return;
+      }
+      if (isQuickTool(quick)) {
+        setEditTool(quick);
+      }
+    });
+  });
+  mini.querySelector<HTMLButtonElement>('[data-action="recrop"]')?.addEventListener("click", recrop);
+  mini.querySelector<HTMLButtonElement>('[data-action="undo"]')?.addEventListener("click", undoEdit);
   mini.querySelector<HTMLButtonElement>('[data-action="cancel"]')?.addEventListener("click", cancel);
+
+  stickerPopover.querySelectorAll<HTMLButtonElement>("[data-emoji]").forEach((button) => {
+    button.addEventListener("click", () => {
+      insertSticker(button.dataset["emoji"] ?? "", null);
+    });
+  });
+  byId<HTMLButtonElement>("sticker-file").addEventListener("click", () => {
+    void pickStickerImage().catch((error: unknown) => logError("elegir imagen", error));
+  });
 
   recMini.querySelectorAll<HTMLButtonElement>("[data-record]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -970,6 +1359,7 @@ async function init(): Promise<void> {
   await loadFrame();
   resize();
   renderHint();
+  syncQuickButtons();
   window.addEventListener("resize", resize);
 
   reveal();

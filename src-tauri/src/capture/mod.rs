@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use image::ImageEncoder;
 use serde::{Deserialize, Serialize};
-use tauri::ipc::Response;
+use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::output;
@@ -50,12 +50,15 @@ pub enum CaptureIntent {
     Copy,
     /// Save without copying.
     Save,
+    /// Neither saves nor copies: the image only feeds the requested post action
+    /// (editor, pin or OCR), which is opened without touching the disk.
+    Handoff,
 }
 
 impl CaptureIntent {
     #[must_use]
     pub const fn saves(self) -> bool {
-        !matches!(self, Self::Copy)
+        matches!(self, Self::Both | Self::Save)
     }
 
     #[must_use]
@@ -63,7 +66,18 @@ impl CaptureIntent {
         match self {
             Self::Both => setting,
             Self::Copy => true,
-            Self::Save => false,
+            Self::Save | Self::Handoff => false,
+        }
+    }
+
+    /// Parses the wire name carried in the raw-body IPC headers.
+    pub fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "both" => Ok(Self::Both),
+            "copy" => Ok(Self::Copy),
+            "save" => Ok(Self::Save),
+            "handoff" => Ok(Self::Handoff),
+            other => Err(format!("intención de captura desconocida: {other}")),
         }
     }
 }
@@ -75,6 +89,18 @@ pub enum PostAction {
     Edit,
     Pin,
     Ocr,
+}
+
+impl PostAction {
+    /// Parses the wire name carried in the raw-body IPC headers.
+    pub fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "edit" => Ok(Self::Edit),
+            "pin" => Ok(Self::Pin),
+            "ocr" => Ok(Self::Ocr),
+            other => Err(format!("acción posterior desconocida: {other}")),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -534,6 +560,88 @@ pub fn finish_region(
     Ok(())
 }
 
+/// Parses the `x,y,width,height` rect carried in a raw-body IPC header.
+fn parse_rect_header(value: &str) -> Result<Rect, String> {
+    let parts: Vec<&str> = value.split(',').map(str::trim).collect();
+    if parts.len() != 4 {
+        return Err("la selección recibida no es válida".to_string());
+    }
+    let number = |index: usize| {
+        parts
+            .get(index)
+            .and_then(|part| part.parse::<i32>().ok())
+            .ok_or_else(|| "la selección recibida no es válida".to_string())
+    };
+    let width = u32::try_from(number(2)?)
+        .ok()
+        .filter(|width| *width > 0)
+        .ok_or_else(|| "la selección recibida no es válida".to_string())?;
+    let height = u32::try_from(number(3)?)
+        .ok()
+        .filter(|height| *height > 0)
+        .ok_or_else(|| "la selección recibida no es válida".to_string())?;
+    Ok(Rect::new(number(0)?, number(1)?, width, height))
+}
+
+/// Finishes a region whose pixels the overlay already flattened (shapes included).
+///
+/// The PNG arrives as the raw IPC body, so the metadata travels in headers — same channel
+/// the editor's `save_edited` uses. A flattened image replaces the crop `finish_region`
+/// would take, but the monitor is still validated here to place the floating thumbnail,
+/// pins and the editor where the user selected.
+#[tauri::command]
+pub fn finish_region_edited(app: AppHandle, request: Request<'_>) -> Result<(), String> {
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string)
+    };
+    let index = header("x-index")
+        .ok_or_else(|| "no se recibió el monitor de la selección".to_string())?
+        .parse::<u32>()
+        .map_err(|_| "el monitor de la selección no es válido".to_string())?;
+    let rect = parse_rect_header(
+        &header("x-rect").ok_or_else(|| "no se recibió la selección".to_string())?,
+    )?;
+    let intent = CaptureIntent::parse(&header("x-intent").unwrap_or_else(|| "both".to_string()))?;
+    let post = header("x-post")
+        .map(|value| PostAction::parse(&value))
+        .transpose()?;
+
+    let bytes = match request.body() {
+        InvokeBody::Raw(bytes) => bytes,
+        InvokeBody::Json(_) => {
+            return Err("se esperaba la imagen editada como cuerpo binario".to_string())
+        }
+    };
+    let image = image::load_from_memory(bytes)
+        .map_err(|err| format!("no se pudo leer la imagen editada: {err}"))?
+        .to_rgba8();
+
+    let origin = app
+        .state::<CaptureState>()
+        .with(|session| {
+            let monitor = session
+                .monitors
+                .iter()
+                .find(|monitor| monitor.index == index)
+                .ok_or(CaptureError::UnknownMonitor(index))?;
+            Ok(Rect::new(
+                monitor.rect.x + rect.x,
+                monitor.rect.y + rect.y,
+                image.width(),
+                image.height(),
+            ))
+        })
+        .map_err(|err| err.to_string())?;
+
+    close_overlays_and_clear(&app)?;
+    hand_to_output(&app, image, intent, Some(origin), post);
+    Ok(())
+}
+
 #[tauri::command]
 pub fn finish_window(app: AppHandle, index: u32, x: i32, y: i32) -> Result<(), String> {
     let (target, cropped) = app
@@ -766,14 +874,49 @@ mod tests {
         assert!(CaptureIntent::Copy.copies(false));
         assert!(CaptureIntent::Save.saves());
         assert!(!CaptureIntent::Save.copies(true));
+        // Handoff only feeds the post action: nothing reaches the disk or the clipboard.
+        assert!(!CaptureIntent::Handoff.saves());
+        assert!(!CaptureIntent::Handoff.copies(true));
+        assert!(!CaptureIntent::Handoff.copies(false));
+    }
+
+    #[test]
+    fn handoff_parses_from_its_wire_name() {
+        assert_eq!(CaptureIntent::parse("handoff"), Ok(CaptureIntent::Handoff));
+        assert_eq!(CaptureIntent::parse("both"), Ok(CaptureIntent::Both));
+        assert_eq!(CaptureIntent::parse("copy"), Ok(CaptureIntent::Copy));
+        assert_eq!(CaptureIntent::parse("save"), Ok(CaptureIntent::Save));
+        assert!(CaptureIntent::parse("deshacer").is_err());
+        // No accidental fallback: an unknown intent must never become a saving one.
+        assert_eq!(CaptureIntent::parse("Handoff"), Err("intención de captura desconocida: Handoff".to_string()));
+    }
+
+    #[test]
+    fn post_actions_parse_from_their_wire_names() {
+        assert_eq!(PostAction::parse("edit"), Ok(PostAction::Edit));
+        assert_eq!(PostAction::parse("pin"), Ok(PostAction::Pin));
+        assert_eq!(PostAction::parse("ocr"), Ok(PostAction::Ocr));
+        assert!(PostAction::parse("").is_err());
     }
 
     #[test]
     fn intent_deserialises_from_camel_case() {
         let both: CaptureIntent = serde_json::from_str("\"both\"").expect("both");
         let copy: CaptureIntent = serde_json::from_str("\"copy\"").expect("copy");
+        let handoff: CaptureIntent = serde_json::from_str("\"handoff\"").expect("handoff");
         assert_eq!(both, CaptureIntent::Both);
         assert_eq!(copy, CaptureIntent::Copy);
+        assert_eq!(handoff, CaptureIntent::Handoff);
+    }
+
+    #[test]
+    fn edited_rect_header_is_parsed() {
+        assert_eq!(parse_rect_header("10,20,300,200"), Ok(Rect::new(10, 20, 300, 200)));
+        assert_eq!(parse_rect_header(" -5 , 7 , 1 , 2 "), Ok(Rect::new(-5, 7, 1, 2)));
+        assert!(parse_rect_header("10,20,300").is_err());
+        assert!(parse_rect_header("10,20,0,200").is_err());
+        assert!(parse_rect_header("10,20,-3,200").is_err());
+        assert!(parse_rect_header("a,b,c,d").is_err());
     }
 
     #[test]
