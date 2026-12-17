@@ -3,7 +3,7 @@
 Aplicación de escritorio para Windows que captura pantalla, anota, fija imágenes y graba vídeo
 con audio del sistema o micrófono, todo desde una barra flotante y atajos globales.
 
-Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetría.
+Versión **0.1.9**. Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetría.
 
 <p align="center">
   <img src="docs/preview/hero.png" alt="Barra flotante de guiño sobre el escritorio" width="100%">
@@ -47,12 +47,12 @@ Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en español, sin telemetr�
 - **Grabación**: MP4 H.264 de región, ventana o monitor; audio sin sonido, sistema (WASAPI
   loopback), micrófono o ambos; 30/60 fps; barra de control con pausa y parada.
 - **Impr Pant opcional**: activa «Usar Impr Pant para capturar» en **Ajustes → Sistema** y la
-  tecla Impr Pant pasa a lanzar la captura de región en lugar de la captura de Windows.
-- **Bandeja del sistema** con menú de capturas, grabación, ajustes, integración con navegador y salida.
-- **Enlaces profundos** `guino://capture?mode=region|window|fullscreen|record|toolbar|settings`
-  (también acepta el antiguo `recortes://`).
-- **Asistente de primer arranque**: atajo principal, detección de navegadores Chromium e
-  instalación guiada del lanzador (extensión MV3).
+  tecla Impr Pant pasa a lanzar la captura de región en lugar de la captura de Windows. guiño
+  desactiva automáticamente el interruptor de Windows «Usar la tecla Impr Pant para abrir la captura
+  de pantalla» y lo restaura al desactivar la opción.
+- **Bandeja del sistema** con menú de capturas, grabación, ajustes, «Acerca de guiño» y salida.
+- **Asistente de primer arranque**: configura el atajo principal y muestra los atajos de la barra.
+- **Acerca de guiño**: versión, creador y copyright, desde la bandeja o desde Ajustes.
 
 ## Atajos globales
 
@@ -72,28 +72,18 @@ en el log y el resto de atajos siguen funcionando.
 
 Todos se pueden cambiar en **Ajustes → Atajos globales** (haz clic en el atajo y pulsa la
 combinación). El menú de la bandeja muestra cada atajo junto a su acción, y el tooltip del
-icono de la bandeja (al pasar el ratón) lista los seis atajos. Dentro del navegador, la
-extensión sugiere `Alt+Shift+C/V/T` y `Ctrl+Shift+G`; se reasignan en
-`chrome://extensions/shortcuts`.
+icono de la bandeja (al pasar el ratón) lista los seis atajos.
 
-## Extensión de navegador
+## Acerca de
 
-El lanzador vive en `extension/` (Manifest V3) y abre `guino://` desde el popup. Su ID es fijo
-(`ahnlnofohkmhbiifnhebkipdknmpoban`) porque `manifest.json` incluye una `key` pública.
+Abre **Acerca de guiño** desde el menú de la bandeja o con el botón del final de **Ajustes**.
+Muestra la versión instalada (leída en tiempo de ejecución), el creador y el copyright:
 
-1. **Asistente** (recomendado): al primer arranque, o desde **Ajustes → Integración con navegadores**
-   o la bandeja (**Integrar con navegador…**), elige el navegador y pulsa *Agregar acceso directo*.
-   guiño copia la carpeta a `%LOCALAPPDATA%\RecortesPro\extension`, abre la página de
-   extensiones y deja la ruta en el portapapeles.
-2. En el navegador: activa **Modo de desarrollador**, pulsa **Cargar descomprimida** y elige la
-   ruta copiada.
-3. Opcional: marca **Sin aviso** en el asistente para que Chromium no pregunte «¿Abrir guiño?».
-   Se escribe la política `AutoLaunchProtocolsFromOrigins` (protocolos `guino` y `recortes`) en
-   `HKCU\Software\Policies\{Google\Chrome|Microsoft\Edge|BraveSoftware\Brave|Chromium}`. Chrome
-   la mostrará como *administrado por la organización*; Vivaldi y Opera no admiten políticas y
-   mantienen el aviso del sistema.
+- **Creador:** yacodev
+- **Versión:** 0.1.9
+- **Copyright:** © 2026 yacodev. Todos los derechos reservados.
 
-Detalles y resolución de problemas: [`extension/README.md`](extension/README.md).
+guiño no envía datos ni comprueba actualizaciones por red.
 
 ## Requisitos
 
@@ -141,16 +131,14 @@ recortes-pro/
       settings.rs       Settings (serde) + load/save con tauri-plugin-store
       shortcuts.rs      registro de atajos globales desde Settings
       tray.rs           icono y menú de bandeja
-      deeplink.rs       parser de guino:// (con alias recortes://)
-      actions.rs        despacho central de acciones y ventanas (toolbar, ajustes, asistente)
-      browser.rs        detección de navegadores, extensión y políticas de protocolo
+      actions.rs        despacho central de acciones y ventanas (toolbar, ajustes, asistente, acerca de)
       capture/          capturas xcap (pantalla, ventana, región)
       output.rs         portapapeles, autoguardado, historial y miniatura
       annotate.rs       editor y fijado
       ocr.rs            Windows.Media.Ocr
       record/           grabación de vídeo (windows-capture) y audio (WASAPI)
     capabilities/       permisos por ventana
-    tauri.conf.json     producto, recursos y bundle NSIS
+    tauri.conf.json     producto y bundle NSIS
   src/                  frontend (una entrada HTML por ventana)
     toolbar.html        barra flotante principal
     overlay.html        selección de región
@@ -160,9 +148,9 @@ recortes-pro/
     recbar.html         barra de control de grabación
     settings.html       ajustes
     welcome.html        asistente de primer arranque
+    about.html          Acerca de guiño
     lib/                API tipada, iconos, utilidades de atajos
     styles/             tokens de marca y estilos por ventana
-  extension/            lanzador MV3 (manifest con `key` fija)
   assets/brand/         iconos y logotipos de origen
   docs/SPEC.md          especificación de referencia
 ```
@@ -170,5 +158,4 @@ recortes-pro/
 ## Estado
 
 Implementados los lotes 1–5 (base, capturas, edición/OCR, grabación y asistente+empaquetado).
-Pendiente: QA manual de la GUI en Windows 11, firma de código del instalador y publicación de la
-extensión en Chrome Web Store.
+Pendiente: QA manual de la GUI en Windows 11 y firma de código del instalador.

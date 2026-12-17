@@ -38,8 +38,7 @@ export type IconName =
   | "pause"
   | "stop"
   | "volume"
-  | "mic"
-  | "browser";
+  | "mic";
 
 const wrap = (body: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -99,9 +98,6 @@ export const ICONS: Record<IconName, string> = {
   stop: wrap('<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>'),
   volume: wrap('<path d="M4 9.5h3L12 5v14l-5-4.5H4z"/><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/>'),
   mic: wrap('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/>'),
-  browser: wrap(
-    '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/>',
-  ),
 };
 
 /** Brand mark extracted from `assets/brand/icono.svg`, accent-aware. */

@@ -4,7 +4,7 @@ Windows-only screenshot + screen recorder. Tauri 2 (Rust backend) + Vite + vanil
 UI language: Spanish. Code/comments: English.
 
 ## Brand
-- Product name: `guiño` (lowercase, with `ñ`) everywhere it is user-facing. The binary is `guino.exe` and the URL scheme is `guino://` because `ñ` is not valid in executable names or URL schemes.
+- Product name: `guiño` (lowercase, with `ñ`) everywhere it is user-facing. The binary is `guino.exe` because `ñ` is not valid in executable names.
 - Colors: dark `#14201B`, accent lime `#C9F458`, white `#FFFFFF`. Glass dark surfaces (rgba(20,32,27,.85) + backdrop blur), radius 14px, subtle shadows.
 - Assets (copy into repo `assets/brand/`): `C:\Users\yconf\Pictures\previos\files\{icono.ico,icono.svg,logo.svg,logo-fondo-oscuro.svg,icono-1024.png}`.
 - App icons: `npx tauri icon assets/brand/icono-1024.png`.
@@ -18,21 +18,19 @@ recortes-pro/
     settings.rs             Settings struct (serde) + load/save via tauri-plugin-store
     shortcuts.rs            register/unregister global hotkeys from Settings
     tray.rs                 tray icon + menu
-    deeplink.rs             parse guino://capture?mode=region|window|fullscreen|record (legacy recortes:// also accepted)
     capture/{mod,screen,window,region}.rs   xcap still captures
     output.rs               clipboard + autosave (filename template) + history
     ocr.rs                  Windows.Media.Ocr
     record/{mod,video,audio}.rs  windows-capture VideoEncoder + cpal WASAPI loopback/mic
-    browser.rs              detect Chromium browsers, install extension helper
   src/ (frontend, one HTML entry per window)
     toolbar.html   floating bar (main window)
     overlay.html   region selection per monitor (freeze-frame + magnifier + coords)
     editor.html    annotation editor
     pin.html       pinned image window
     settings.html  settings
-    welcome.html   first-run wizard (browser shortcut)
+    welcome.html   first-run wizard (hotkey + cheat sheet)
+    about.html     "Acerca de guiño" dialog (version read at runtime, publisher, copyright)
     styles/        shared tokens.css
-  extension/      Chromium MV3 launcher (manifest.json with fixed "key", sw.js, icons)
 ```
 
 ## Features (v1)
@@ -43,14 +41,15 @@ recortes-pro/
 5. Pin: frameless always-on-top image window, drag, wheel zoom, opacity, close with Esc/double-click.
 6. OCR: Windows.Media.Ocr → text copied to clipboard + notification; error message if no OCR language pack.
 7. Recording: region/monitor/window to MP4 H.264 (windows-capture VideoEncoder), audio none/system (WASAPI loopback via cpal)/mic/both (mixed), 30/60 fps, small recording control bar (timer, pause?, stop) excluded from capture where possible.
-8. Global hotkeys (configurable, defaults): `Ctrl+Alt+S` show toolbar, `Ctrl+Alt+C` region, `Ctrl+Alt+V` window, `Ctrl+Alt+T` fullscreen, `Ctrl+Alt+G` start/stop recording, `Ctrl+Alt+P` stop recording. PrintScreen is left free by default and Win+Shift+S stays untouched; the opt-in `replacePrintScreen` setting adds PrintScreen as a second region-capture accelerator.
+8. Global hotkeys (configurable, defaults): `Ctrl+Alt+S` show toolbar, `Ctrl+Alt+C` region, `Ctrl+Alt+V` window, `Ctrl+Alt+T` fullscreen, `Ctrl+Alt+G` start/stop recording, `Ctrl+Alt+P` stop recording. PrintScreen is left free by default and Win+Shift+S stays untouched; the opt-in `replacePrintScreen` setting adds PrintScreen as a second region-capture accelerator. Turning it on also switches off Windows' own Print Screen snipping switch (`PrintScreenKeyForSnippingEnabled` under `HKCU\Control Panel\Keyboard`); turning it off restores the original value.
 9. Settings: hotkeys (capture key combo UI), save folder, filename template, format PNG/JPG, copy-to-clipboard, show thumbnail, sound, autostart, opt-in PrintScreen capture (`replacePrintScreen`, default false), default audio mode, fps, theme accent; persisted with tauri-plugin-store (`settings.json`).
-10. Tray icon (menu: capture modes, record, settings, quit). Single instance. Autostart optional.
-11. Deep link `guino://capture?mode=region|window|fullscreen|record|toolbar` via tauri-plugin-deep-link + single-instance (features=["deep-link"]); validate scheme. Legacy `recortes://` stays registered and accepted for v0.1.0 shortcuts.
-12. First run (`settings.firstRunDone=false`): welcome wizard detects Chrome/Edge/Brave/Opera/Vivaldi; offers to install the launcher extension: copy `extension/` to `%LOCALAPPDATA%\RecortesPro\extension`, open the browser at `chrome://extensions` (edge://extensions, brave://extensions) and show step-by-step guide (Modo desarrollador → Cargar descomprimida, path copied to clipboard); optional checkbox writes `AutoLaunchProtocolsFromOrigins` HKCU policy per browser to avoid the "open app?" prompt.
+10. Tray icon (menu: capture modes, record, settings, "Acerca de guiño", quit). Single instance: a second launch only shows the toolbar. Autostart optional.
+11. No custom URL scheme is registered and no deep links are handled.
+12. First run (`settings.firstRunDone=false`): welcome wizard with two steps: main hotkey, then a cheat sheet of the toolbar shortcuts. It installs nothing else.
+13. About (`about` window, opened from the tray item and from the button at the end of Settings): logo, name, version read at runtime with `getVersion()`, short description, creator yacodev, platform, identifier, `© 2026 yacodev. Todos los derechos reservados.`, Cerrar and Esc. No network calls, no telemetry.
 
 ## Key crates (verify with `cargo add`)
-tauri 2.13 (features tray-icon, image-png), tauri-plugin-{global-shortcut,deep-link,single-instance(deep-link),autostart,clipboard-manager,store,dialog,notification,opener}, xcap 0.10, windows-capture 2.x, cpal, image, chrono, serde, thiserror, windows (Media_Ocr, Graphics_Imaging, Storage_Streams, Globalization, Foundation, Foundation_Collections, Win32_UI_WindowsAndMessaging).
+tauri 2.13 (features tray-icon, image-png), tauri-plugin-{global-shortcut,single-instance,autostart,clipboard-manager,store,dialog,notification,opener}, xcap 0.10, windows-capture 2.x, cpal, image, chrono, serde, thiserror, windows (Media_Ocr, Graphics_Imaging, Storage_Streams, Globalization, Foundation, Foundation_Collections, Win32_UI_WindowsAndMessaging).
 
 ## Build env
 MSVC link.exe is not on PATH: run builds inside VS dev env, e.g.

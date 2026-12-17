@@ -27,8 +27,6 @@ npm run build
 
 ## Variables de entorno
 
-- `LOCALAPPDATA` — destino de la extensión copiada (`RecortesPro\extension`).
-- `ProgramFiles`, `ProgramFiles(x86)` — pistas de instalación de navegadores.
 - `USERPROFILE` — carpeta de capturas por defecto.
 
 ## Producción
@@ -38,7 +36,7 @@ npm run build
 | Host | — (app de escritorio, sin backend) |
 | Ruta | instalador NSIS por usuario (`currentUser`) |
 | Servicio / contenedor | — |
-| URL | esquema `guino://` (alias heredado `recortes://`) |
+| URL | — (sin esquema de URL desde 0.1.9) |
 | Healthcheck | — |
 | Deploy | publicar el `.exe` del instalador + firma de código |
 | Logs | consola oculta en release; errores vía `eprintln!` |

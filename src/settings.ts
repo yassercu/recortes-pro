@@ -1,6 +1,14 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { getSettings, openWelcome, saveSettings, type AudioMode, type ImageFormat, type Settings } from "./lib/api";
+import {
+  getPrintScreenWarning,
+  getSettings,
+  openAbout,
+  saveSettings,
+  type AudioMode,
+  type ImageFormat,
+  type Settings,
+} from "./lib/api";
 import { hotkeyFromEvent, isPlausibleHotkey } from "./lib/hotkey";
 import { LOGO_MARK, mountIcons } from "./lib/icons";
 
@@ -30,11 +38,25 @@ function byId<T extends HTMLElement>(id: string): T {
 
 const input = (id: string): HTMLInputElement => byId<HTMLInputElement>(id);
 const status = byId<HTMLParagraphElement>("status");
+const printScreenWarning = byId<HTMLParagraphElement>("printScreenWarning");
 
 function setStatus(message: string, tone: "" | "ok" | "error"): void {
   status.textContent = message;
   status.classList.toggle("is-ok", tone === "ok");
   status.classList.toggle("is-error", tone === "error");
+}
+
+function renderPrintScreenWarning(message: string | null): void {
+  printScreenWarning.textContent = message ?? "";
+  printScreenWarning.hidden = message === null;
+}
+
+async function refreshPrintScreenWarning(): Promise<void> {
+  try {
+    renderPrintScreenWarning(await getPrintScreenWarning());
+  } catch (error) {
+    console.error("[settings] aviso de Impr Pant", error);
+  }
 }
 
 function hotkeyButton(field: HotkeyField): HTMLButtonElement | null {
@@ -212,6 +234,7 @@ async function save(): Promise<void> {
   try {
     const saved = await saveSettings(next);
     render(saved);
+    await refreshPrintScreenWarning();
     setStatus("Ajustes guardados.", "ok");
   } catch (error) {
     setStatus("Error al guardar los ajustes.", "error");
@@ -223,6 +246,7 @@ async function reload(): Promise<void> {
   try {
     const settings = await getSettings();
     render(settings);
+    await refreshPrintScreenWarning();
     setStatus("Cambios descartados.", "");
   } catch (error) {
     setStatus("Error al recargar los ajustes.", "error");
@@ -246,11 +270,17 @@ function wire(): void {
     input("accentColor").value = FALLBACK_ACCENT;
     previewAccent(FALLBACK_ACCENT);
   });
-  byId<HTMLButtonElement>("btn-welcome").addEventListener("click", () => {
-    openWelcome(2).catch((error: unknown) => {
-      setStatus("No se pudo abrir el asistente de navegadores.", "error");
-      console.error("[settings] asistente", error);
+  byId<HTMLButtonElement>("btn-about").addEventListener("click", () => {
+    openAbout().catch((error: unknown) => {
+      setStatus("No se pudo abrir «Acerca de».", "error");
+      console.error("[settings] acerca de", error);
     });
+  });
+  input("replacePrintScreen").addEventListener("change", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && !target.checked) {
+      renderPrintScreenWarning(null);
+    }
   });
   input("accentColor").addEventListener("input", (event) => {
     const target = event.target;
@@ -267,6 +297,7 @@ async function init(): Promise<void> {
 
   try {
     render(await getSettings());
+    await refreshPrintScreenWarning();
   } catch (error) {
     setStatus("No se pudieron cargar los ajustes.", "error");
     console.error("[settings] cargar", error);

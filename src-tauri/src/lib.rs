@@ -5,79 +5,61 @@
 
 mod actions;
 mod annotate;
-mod browser;
 mod capture;
-mod deeplink;
 mod handoff;
 mod ocr;
 mod output;
 mod record;
 mod settings;
 mod shortcuts;
+mod snipping_key;
 mod tray;
 mod winutil;
 
-use std::time::Instant;
-
 use tauri::{AppHandle, Manager};
-use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_global_shortcut::ShortcutState;
+
+/// What the Run entry must become for the persisted `autostart` flag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AutostartChange {
+    Register,
+    Remove,
+    Keep,
+}
+
+/// Enabling always registers again: the plugin's `enable()` rewrites the Run value with the
+/// path of the running exe, so the entry follows the copy the user actually launches. The
+/// plugin's `is_enabled()` only reports that a value exists, so it cannot detect a stale path.
+/// Disabling removes the entry only when one is present.
+fn autostart_change(enabled: bool, registered: bool) -> AutostartChange {
+    match (enabled, registered) {
+        (true, _) => AutostartChange::Register,
+        (false, true) => AutostartChange::Remove,
+        (false, false) => AutostartChange::Keep,
+    }
+}
 
 /// Enables or disables launch-at-login to match the persisted setting.
 pub fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
     use tauri_plugin_autostart::ManagerExt;
 
     let manager = app.autolaunch();
-    let current = manager.is_enabled().map_err(|err| err.to_string())?;
-    if current == enabled {
-        return Ok(());
-    }
-    if enabled {
-        manager.enable()
-    } else {
-        manager.disable()
+    let registered = manager.is_enabled().map_err(|err| err.to_string())?;
+    match autostart_change(enabled, registered) {
+        AutostartChange::Register => manager.enable(),
+        AutostartChange::Remove => manager.disable(),
+        AutostartChange::Keep => Ok(()),
     }
     .map_err(|err| err.to_string())
-}
-
-/// Parses and dispatches a `guino://` (or legacy `recortes://`) URL, logging every failure.
-///
-/// The de-duplication lives here because the same URL can be announced twice (deep-link
-/// plugin init plus single-instance forwarding); one gesture must only run once.
-pub fn handle_deeplink(app: &AppHandle, raw: &str) {
-    if !app
-        .state::<deeplink::DedupeGuard>()
-        .should_dispatch(raw, Instant::now())
-    {
-        eprintln!("[deeplink] duplicado ignorado: {raw:?}");
-        return;
-    }
-    match deeplink::parse_deeplink(raw) {
-        Ok(action) => {
-            if let Err(err) = actions::dispatch(app, action) {
-                eprintln!("[deeplink] no se pudo ejecutar {action:?}: {err}");
-            }
-        }
-        Err(err) => eprintln!("[deeplink] enlace inválido {raw:?}: {err}"),
-    }
-}
-
-/// True when `argv` carries a deep link; the plugin already forwarded it to `on_open_url`.
-fn carries_deeplink(argv: &[String]) -> bool {
-    argv.iter().skip(1).any(|arg| deeplink::has_scheme(arg))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         // Single instance must be the first plugin: it owns argv forwarding.
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            // With the `deep-link` feature the plugin already handed these arguments to
-            // tauri-plugin-deep-link, which emits them through `on_open_url`. Dispatching
-            // them again here is what ran every deep link twice (two PNGs per link).
-            if !carries_deeplink(&argv) {
-                let _ = actions::show_toolbar(app);
-            }
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            // A second launch only asks the running instance to show its toolbar.
+            let _ = actions::show_toolbar(app);
         }))
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(
@@ -93,7 +75,6 @@ pub fn run() {
                 })
                 .build(),
         )
-        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -103,24 +84,20 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .manage(shortcuts::HotkeyState::default())
+        .manage(snipping_key::SnippingKeyState::default())
         .manage(capture::CaptureState::default())
         .manage(output::OutputState::default())
         .manage(handoff::HandoffState::default())
         .manage(record::RecordingState::default())
-        .manage(actions::WelcomeState::default())
-        .manage(deeplink::DedupeGuard::default())
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
             settings::save_settings,
+            shortcuts::get_print_screen_warning,
             actions::run_action,
             actions::hide_toolbar_cmd,
             actions::toggle_toolbar_cmd,
             actions::quit_app,
-            actions::open_welcome_cmd,
-            actions::welcome_take_step,
-            browser::list_browsers,
-            browser::install_extension,
-            browser::set_protocol_policy,
+            actions::open_about_cmd,
             capture::overlay_ready,
             capture::get_overlay_info,
             capture::get_overlay_frame,
@@ -165,42 +142,15 @@ pub fn run() {
             if let Err(err) = shortcuts::register_all(&handle, &current) {
                 eprintln!("[shortcuts] {err}");
             }
+            if let Err(err) = snipping_key::apply(&handle, &current) {
+                eprintln!("[snipping-key] {err}");
+            }
             tray::create(&handle)?;
 
-            #[cfg(desktop)]
-            for scheme in [deeplink::SCHEME, deeplink::LEGACY_SCHEME] {
-                if let Err(err) = app.deep_link().register(scheme) {
-                    eprintln!("[deeplink] no se pudo registrar el esquema {scheme}: {err}");
-                }
-            }
-
-            // Listen before reading the pending URL: a forwarded link from a second instance
-            // arrives as an event, while the link in this process' argv was emitted during
-            // plugin init (before any listener existed) and only survives in `get_current`.
-            let dl_handle = handle.clone();
-            app.deep_link().on_open_url(move |event| {
-                for url in event.urls() {
-                    handle_deeplink(&dl_handle, url.as_str());
-                }
-            });
-            let cold_start = app
-                .deep_link()
-                .get_current()
-                .ok()
-                .flatten()
-                .unwrap_or_default();
-
-            // A deep link that started the app must not flash the toolbar first.
-            if cold_start.is_empty() {
-                actions::show_toolbar(&handle)?;
-            } else {
-                for url in &cold_start {
-                    handle_deeplink(&handle, url.as_str());
-                }
-            }
-            // First launch: the wizard explains the hotkey and the browser launcher.
+            actions::show_toolbar(&handle)?;
+            // First launch: the wizard explains the hotkey and the toolbar shortcuts.
             if !current.first_run_done {
-                if let Err(err) = actions::open_welcome(&handle, Some(1)) {
+                if let Err(err) = actions::open_welcome(&handle) {
                     eprintln!("[welcome] {err}");
                 }
             }
@@ -236,4 +186,22 @@ pub fn run() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn enabled_autostart_always_rewrites_the_entry() {
+        // Covers a stale portable path: the entry exists, but must be rewritten anyway.
+        assert_eq!(autostart_change(true, true), AutostartChange::Register);
+        assert_eq!(autostart_change(true, false), AutostartChange::Register);
+    }
+
+    #[test]
+    fn disabled_autostart_removes_only_an_existing_entry() {
+        assert_eq!(autostart_change(false, true), AutostartChange::Remove);
+        assert_eq!(autostart_change(false, false), AutostartChange::Keep);
+    }
 }

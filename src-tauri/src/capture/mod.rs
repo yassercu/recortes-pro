@@ -300,7 +300,7 @@ impl CaptureState {
     }
 }
 
-/// Entry point used by toolbar, tray, hotkeys and deep links.
+/// Entry point used by toolbar, tray and hotkeys.
 ///
 /// The delay is honoured here so every trigger behaves the same: the toolbar shows a
 /// countdown badge (via `capture-countdown`) and the capture runs on a worker thread.

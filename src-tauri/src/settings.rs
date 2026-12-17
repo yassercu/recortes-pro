@@ -200,6 +200,9 @@ pub fn save_settings(app: AppHandle, settings: Settings) -> Result<Settings, Str
         // Hotkeys failing (already taken by another app) must not lose the settings.
         eprintln!("[shortcuts] {err}");
     }
+    if let Err(err) = crate::snipping_key::apply(&app, &saved) {
+        eprintln!("[snipping-key] {err}");
+    }
     if let Err(err) = crate::apply_autostart(&app, saved.autostart) {
         eprintln!("[autostart] {err}");
     }

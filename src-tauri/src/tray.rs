@@ -103,8 +103,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let stop =
         MenuItem::with_id(app, "stop-recording", stop_label(&settings), true, None::<&str>)?;
     let settings_item = MenuItem::with_id(app, "open-settings", "Ajustes…", true, None::<&str>)?;
-    let browsers =
-        MenuItem::with_id(app, "open-welcome", "Integrar con navegador…", true, None::<&str>)?;
+    let about = MenuItem::with_id(app, "open-about", "Acerca de guiño", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
     let separator_top = PredefinedMenuItem::separator(app)?;
     let separator_mid = PredefinedMenuItem::separator(app)?;
@@ -121,7 +120,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &stop,
             &separator_mid,
             &settings_item,
-            &browsers,
+            &about,
             &separator_bottom,
             &quit,
         ],
@@ -136,8 +135,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 app.exit(0);
                 return;
             }
-            if event.id().as_ref() == "open-welcome" {
-                if let Err(err) = actions::open_welcome(app, Some(2)) {
+            if event.id().as_ref() == "open-about" {
+                if let Err(err) = actions::open_about(app) {
                     eprintln!("[tray] {err}");
                 }
                 return;

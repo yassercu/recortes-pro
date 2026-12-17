@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Acerca de guiño</title>
+    <link rel="stylesheet" href="./styles/tokens.css" />
+    <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/about.css" />
+  </head>
+  <body class="page about-body">
+    <main class="about">
+      <img class="about-logo" id="about-logo" alt="" aria-hidden="true" />
+      <h1 class="about-name">guiño</h1>
+      <p class="about-version" id="about-version" role="status">Versión…</p>
+
+      <p class="about-desc">
+        Captura regiones, ventanas y pantallas completas. Edita y anota las capturas, fíjalas sobre
+        el escritorio, extrae texto con OCR y graba vídeo MP4 con audio del sistema o micrófono.
+      </p>
+
+      <dl class="about-card">
+        <div>
+          <dt>Creador</dt>
+          <dd>yacodev</dd>
+        </div>
+        <div>
+          <dt>Plataforma</dt>
+          <dd>Windows 10/11 · 64 bits</dd>
+        </div>
+        <div>
+          <dt>Identificador</dt>
+          <dd><code>com.isla360.guino</code></dd>
+        </div>
+        <div>
+          <dt>Código</dt>
+          <dd>https://github.com/yassercu/recortes-pro</dd>
+        </div>
+      </dl>
+
+      <p class="about-copy">© 2026 yacodev. Todos los derechos reservados.</p>
+
+      <footer class="about-footer">
+        <button class="btn btn-primary" type="button" id="btn-close" autofocus>Cerrar</button>
+      </footer>
+    </main>
+
+    <script type="module" src="./about.ts"></script>
+  </body>
+</html>
