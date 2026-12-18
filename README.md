@@ -51,6 +51,8 @@ Versión **0.1.9**. Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en esp
   desactiva automáticamente el interruptor de Windows «Usar la tecla Impr Pant para abrir la captura
   de pantalla» y lo restaura al desactivar la opción.
 - **Bandeja del sistema** con menú de capturas, grabación, ajustes, «Acerca de guiño» y salida.
+  Al iniciar, la app queda en segundo plano: solo el icono de la bandeja, sin ventana. La barra
+  flotante aparece con el atajo principal, con un clic en el icono o al abrir la app de nuevo.
 - **Asistente de primer arranque**: configura el atajo principal y muestra los atajos de la barra.
 - **Acerca de guiño**: versión, creador y copyright, desde la bandeja o desde Ajustes.
 

@@ -147,8 +147,10 @@ pub fn run() {
             }
             tray::create(&handle)?;
 
-            actions::show_toolbar(&handle)?;
-            // First launch: the wizard explains the hotkey and the toolbar shortcuts.
+            // The app starts in the background: the tray icon is the only UI. The toolbar is
+            // shown on demand (main hotkey, tray click or a second launch).
+            // First launch is the one exception: the wizard explains the hotkey and the tray,
+            // then closes and leaves the app in the tray.
             if !current.first_run_done {
                 if let Err(err) = actions::open_welcome(&handle) {
                     eprintln!("[welcome] {err}");
