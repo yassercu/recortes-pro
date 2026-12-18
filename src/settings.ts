@@ -90,18 +90,18 @@ async function runUpdateCheck(): Promise<void> {
   try {
     const result = await checkUpdate();
     if (result.state === "available") {
-      pendingVersion = result.version;
+      pendingVersion = result.data.version;
       btnInstallUpdate.hidden = false;
-      btnInstallUpdate.textContent = `Instalar ${result.version}`;
-      setUpdateStatus(`Nueva versión ${result.version} disponible.`, "ok");
+      btnInstallUpdate.textContent = `Instalar ${result.data.version}`;
+      setUpdateStatus(`Nueva versión ${result.data.version} disponible.`, "ok");
       return;
     }
     clearPendingUpdate();
     if (result.state === "upToDate") {
-      setUpdateStatus(`Ya tienes la última versión (${result.currentVersion}).`, "ok");
+      setUpdateStatus(`Ya tienes la última versión (${result.data.currentVersion}).`, "ok");
       return;
     }
-    setUpdateStatus(`No se pudo comprobar: ${result.message}`, "error");
+    setUpdateStatus(`No se pudo comprobar: ${result.data.message}`, "error");
   } catch (error) {
     clearPendingUpdate();
     setUpdateStatus(`No se pudo comprobar: ${describe(error)}`, "error");
@@ -153,6 +153,8 @@ async function initUpdates(): Promise<void> {
   } catch (error) {
     console.error("[settings] versión actual", error);
   }
+  // Opening Settings always shows a fresh check result, so the user never has to guess.
+  void runUpdateCheck();
 }
 
 function hotkeyButton(field: HotkeyField): HTMLButtonElement | null {

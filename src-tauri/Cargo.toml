@@ -1,6 +1,6 @@
 [package]
 name = "recortes-pro"
-version = "0.2.0"
+version = "0.2.1"
 description = "guiño — capturas y grabación de pantalla"
 authors = ["yacodev"]
 edition = "2021"

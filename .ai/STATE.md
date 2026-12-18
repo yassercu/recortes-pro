@@ -1,4 +1,4 @@
-<!-- lastCommit: 79b353f | lastHarness: opencode | updatedAt: 2026-12-18T14:11:52.117Z -->
+<!-- lastCommit: HEAD | lastHarness: opencode | updatedAt: 2026-12-18T14:35:00.000Z -->
 
 # Estado - recortes-pro
 
@@ -7,49 +7,51 @@ App de escritorio Windows (Tauri 2 + Rust + Vite/TS) para capturar pantalla, ano
 hacer OCR y grabar MP4 con audio, con barra flotante, bandeja y atajos globales.
 
 ## Fase
-**v0.2.0 publicada** (release `v0.2.0`, Latest) con **actualizaciones contra GitHub**:
-comprobación al arrancar (máx. 1/día), aviso en bandeja + notificación, botón
-«Buscar actualizaciones» en Ajustes con mensaje siempre visible, e instalación firmada
-con minisign. Antes: arranque en segundo plano (solo bandeja), sin navegadores,
-«Acerca de guiño» (yacodev) e Impr Pant automático.
+**v0.2.1 publicada** (release `v0.2.1`, Latest). Actualizaciones contra GitHub con firma
+minisign: comprobación al arrancar (máx. 1/día), aviso en bandeja + notificación, tarjeta
+«Actualizaciones» en Ajustes que **comprueba al abrirse** y botón «Buscar actualizaciones» con
+mensaje siempre visible. Antes: arranque solo en bandeja (0.1.9), sin navegadores, «Acerca de
+guiño» (yacodev), Impr Pant automático.
 
-## Máquina de desarrollo (estado real)
-- Instalada la versión **NSIS 0.2.0** en `%LOCALAPPDATA%\guiño\guino.exe` (FileVersion 0.2.0,
-  CompanyName=yacodev), en ejecución y arrancando en segundo plano (ventana principal oculta,
-  `tray_icon_app` presente).
-- El **autostart se re-apuntó solo** a la ruta NSIS (`apply_autostart` re-registra el exe en
-  ejecución), como se esperaba. El portable queda como copia redundante.
-- `release/` estandarizado a nombres ASCII: `guino_0.2.0_x64-setup.exe` (+ `.sig`),
-  `Guino-Portable_0.2.0_x64.zip`, `latest.json` y `Guino-Portable\guino.exe`. Retirados los
-  artefactos 0.1.9 y la copia con `ñ`.
+## Corregido en 0.2.1 (bug reportado: botón sin acción aparente)
+- **Causa raíz**: `updater::UpdateCheck` serializa con `#[serde(tag="state", content="data")]`
+  → `{ state, data: { currentVersion, version, message } }`, pero `src/lib/api.ts` tipaba y
+  leía `result.currentVersion` (sin `data`). El mensaje salía como
+  «Ya tienes la última versión (undefined).» y el botón como «Instalar undefined».
+  **Fix**: tipo `UpdateCheck` con `data` y usos `result.data.*` en `src/settings.ts`.
+- **Ajustes comprueba al abrirse** (`void runUpdateCheck()` en `initUpdates`), así el resultado
+  aparece sin pulsar nada.
+- **Item de bandeja «Buscar actualizaciones…»** sin actualización pendiente ahora abre Ajustes
+  (`actions::open_settings` pasó a `pub`) en vez de depender solo de una notificación; con
+  actualización pendiente instala directo.
+- Nota de diagnóstico: el arreglo se verificó con UI Automation
+  (`System.Windows.Automation`) sobre la ventana real.
 
-## Verificado (18/12)
-- `cargo clippy --all-targets -- -D warnings` EXIT 0; `cargo test` 123 pass / 0 fail / 4 ign.
-- `npx tsc --noEmit` EXIT 0; `npm test` 49/49; `npm run build` OK; `npx tauri build` con firma OK.
-- **Flujo de actualización completo contra un servidor local** (build debug +
-  `GUINO_UPDATE_ENDPOINT` + `GUINO_UPDATE_AUTOINSTALL`): comprobación → descarga →
-  verificación de firma → instalación. La app se cerró sola y quedó instalado el NSIS 0.2.0.
-- **La firma se rechaza si la versión anunciada no coincide** con la firmada (probado a
-  propósito: manifiesto 0.2.1 con instalador firmado 0.2.0 → error claro).
-- Endpoint real `https://github.com/yassercu/recortes-pro/releases/latest/download/latest.json`
-  responde 200 con `version 0.2.0` y la URL/firma correctas.
+## Verificado (18/12, v0.2.1)
+- `cargo clippy --all-targets -- -D warnings` 0; `cargo test` 123 pass / 0 fail / 4 ign.;
+  `npx tsc --noEmit` 0; `npm test` 49/49; `npx tauri build` firmado OK.
+- **Actualización real 0.2.0 → 0.2.1 desde GitHub** (0.2.0 instalado, release v0.2.1 publicado,
+  «Instalar» pulsado por UIA): descarga, verificación de firma, instalación y app 0.2.1 corriendo.
+- **Mensaje corregido en la ventana real** (Ajustes de 0.2.1): «Versión instalada 0.2.1» y
+  «Ya tienes la última versión (0.2.1).» tras abrir Ajustes sin pulsar el botón.
+- Autostart apunta a `%LOCALAPPDATA%\guiño\guino.exe` (NSIS).
 
-## Artefactos del release v0.2.0
-- `guino_0.2.0_x64-setup.exe` 2 766 983 B SHA256 `5178E9F93B153486…`
-- `Guino-Portable_0.2.0_x64.zip` 3 475 180 B SHA256 `27C6A9C6CA21EDDC…`
-- `latest.json` 789 B (manifiesto del updater)
+## Artefactos del release v0.2.1 (`release/`)
+- `guino_0.2.1_x64-setup.exe` 2 768 176 B (+ `.sig`)
+- `Guino-Portable_0.2.1_x64.zip` 3 475 257 B
+- `latest.json` 789 B (manifiesto del updater; URL al asset `guino_0.2.1_x64-setup.exe`)
 
 ## SIGUIENTE PASO
-1. QA manual en Windows 11 (requiere clic): Ajustes → «Buscar actualizaciones» debe decir
-   «Ya tienes la última versión (0.2.0)»; y con una versión posterior publicada, el item de
-   bandeja «Actualizar a X.Y.Z» + instalación.
+1. QA manual del resto: «Acerca de guiño» desde bandeja/Ajustes, Impr Pant real, barra rápida
+   (Desenfocar suave vs Censurar fuerte), asistente con `firstRunDone=false`, notificaciones
+   (toast) de «Actualización disponible» si el sistema las muestra.
 2. Firmar el instalador con certificado de código antes de distribuirlo (SmartScreen).
-3. Opcional: retirar `.ai/publish-0.1.9.ps1` y logs de publicación ya usados.
+3. Opcional: retirar `.ai/spec-updater.md`, `.ai/release-0.1.9*.md/.ps1`, `.ai/publish-0.1.9.ps1`.
 
 ## No tocar sin leer
 - `link.exe` no está en PATH: Cargo y Tauri deben ejecutarse dentro de `vcvars64.bat` (ver `ENV.md`).
 - Las ventanas nuevas necesitan su label en `src-tauri/capabilities/default.json`.
 - `com.isla360.guino` se mantiene para no romper ajustes guardados.
-- La clave privada del updater está en `C:\Users\yconf\infra\secrets\` (fuera del repo).
-  **Nunca** se sube; sin ella no hay actualizaciones nuevas.
-- `GUINO_UPDATE_AUTOINSTALL` solo existe en `debug_assertions`; no activar en release.
+- Clave privada del updater en `C:\Users\yconf\infra\secrets\` (fuera del repo). El `.sig` lleva
+  la versión dentro: `latest.json` debe anunciar la misma versión firmada.
+- `GUINO_UPDATE_AUTOINSTALL` solo existe en `debug_assertions`.

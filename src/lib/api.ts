@@ -297,11 +297,14 @@ export const openAbout = (): Promise<void> => invoke<void>("open_about_cmd");
 
 /* --- Updates (GitHub Releases) ------------------------------------------ */
 
-/** Mirrors `updater::UpdateCheck`. A failed check still carries its reason. */
+/** Mirrors `updater::UpdateCheck` (serde `tag = "state", content = "data"`). */
 export type UpdateCheck =
-  | { state: "upToDate"; currentVersion: string }
-  | { state: "available"; currentVersion: string; version: string; notes: string | null }
-  | { state: "failed"; currentVersion: string; message: string };
+  | { state: "upToDate"; data: { currentVersion: string } }
+  | {
+      state: "available";
+      data: { currentVersion: string; version: string; notes: string | null };
+    }
+  | { state: "failed"; data: { currentVersion: string; message: string } };
 
 /** Mirrors `updater::DownloadEvent`. */
 export type DownloadEvent =

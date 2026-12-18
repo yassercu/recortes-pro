@@ -47,9 +47,10 @@ recortes-pro/
 11. No custom URL scheme is registered and no deep links are handled.
 12. First run (`settings.firstRunDone=false`): welcome wizard with two steps: main hotkey, then a cheat sheet of the toolbar shortcuts. It installs nothing else.
 13. About (`about` window, opened from the tray item and from the button at the end of Settings): logo, name, version read at runtime with `getVersion()`, short description, creator yacodev, platform, identifier, `© 2026 yacodev. Todos los derechos reservados.`, Cerrar and Esc. No network calls, no telemetry.
+14. Updates (`tauri-plugin-updater`, GitHub Releases): on startup the app checks `https://github.com/yassercu/recortes-pro/releases/latest/download/latest.json` at most once every 24 h; a newer version only notifies and relabels the tray item to "Actualizar a X.Y.Z" (never installs without a click). The Settings card shows the installed version and checks on open; the button always ends with a message (up to date, new version, or the failure reason). Requests time out after 20 s. Installers are signed with minisign and the app verifies the signature and the announced version before installing. On Windows the app exits while the NSIS installer runs.
 
 ## Key crates (verify with `cargo add`)
-tauri 2.13 (features tray-icon, image-png), tauri-plugin-{global-shortcut,single-instance,autostart,clipboard-manager,store,dialog,notification,opener}, xcap 0.10, windows-capture 2.x, cpal, image, chrono, serde, thiserror, windows (Media_Ocr, Graphics_Imaging, Storage_Streams, Globalization, Foundation, Foundation_Collections, Win32_UI_WindowsAndMessaging).
+tauri 2.13 (features tray-icon, image-png), tauri-plugin-{global-shortcut,single-instance,autostart,clipboard-manager,store,dialog,notification,opener,updater}, xcap 0.10, windows-capture 2.x, cpal, image, chrono, serde, thiserror, url, windows (Media_Ocr, Graphics_Imaging, Storage_Streams, Globalization, Foundation, Foundation_Collections, Win32_UI_WindowsAndMessaging).
 
 ## Build env
 MSVC link.exe is not on PATH: run builds inside VS dev env, e.g.

@@ -94,7 +94,7 @@ pub fn toggle_toolbar(app: &AppHandle) -> Result<(), String> {
     }
 }
 
-fn open_settings(app: &AppHandle) -> Result<(), String> {
+pub fn open_settings(app: &AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("settings") {
         window.show().map_err(|err| err.to_string())?;
         return window.set_focus().map_err(|err| err.to_string());

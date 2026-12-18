@@ -208,8 +208,8 @@ pub async fn install_update(
     install(&pending, Some(on_event)).await
 }
 
-/// Tray entry point: installs when an update is already pending, otherwise checks and
-/// reports the result with a notification.
+/// Tray entry point: installs when an update is already pending; otherwise opens Settings,
+/// which checks on load and shows the result inline (a toast alone can be missed).
 pub async fn tray_update(app: &AppHandle) {
     let Some(pending) = app.try_state::<PendingUpdate>() else {
         return;
@@ -223,18 +223,9 @@ pub async fn tray_update(app: &AppHandle) {
         return;
     }
 
-    match run_check(app).await {
-        Ok(Some(update)) => {
-            let version = update.version.to_string();
-            remember(&pending, update);
-            tray::refresh_update(app, Some(&version));
-            notify(app, "Actualización disponible", &ready_body(&version));
-        }
-        Ok(None) => notify(app, "guiño", "Ya tienes la última versión instalada."),
-        Err(err) => {
-            eprintln!("[updater] {err}");
-            notify(app, "No se pudo comprobar", &err);
-        }
+    if let Err(err) = crate::actions::open_settings(app) {
+        eprintln!("[updater] {err}");
+        notify(app, "No se pudo comprobar", &err);
     }
 }
 

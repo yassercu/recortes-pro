@@ -55,6 +55,11 @@ Versión **0.1.9**. Tauri 2 (Rust) + Vite + TypeScript estricto. Interfaz en esp
   flotante aparece con el atajo principal, con un clic en el icono o al abrir la app de nuevo.
 - **Asistente de primer arranque**: configura el atajo principal y muestra los atajos de la barra.
 - **Acerca de guiño**: versión, creador y copyright, desde la bandeja o desde Ajustes.
+- **Actualizaciones contra GitHub**: al iniciar se comprueba (máx. una vez al día) si hay una
+  versión más nueva; si la hay, se avisa con una notificación y el item de bandeja pasa a
+  «Actualizar a X.Y.Z». En **Ajustes → Actualizaciones** se muestra la versión instalada y el
+  resultado de la comprobación siempre con un mensaje. Los instaladores van firmados (minisign)
+  y la app verifica la firma antes de instalar.
 
 ## Atajos globales
 
