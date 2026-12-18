@@ -1,5 +1,5 @@
 /** Typed bridge to the Rust commands. Keep in sync with `src-tauri/src/settings.rs`. */
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 
 export type ImageFormat = "png" | "jpg";
 export type AudioMode = "none" | "system" | "microphone" | "both";
@@ -294,3 +294,26 @@ export const revealRecording = (path: string): Promise<void> =>
 
 /** Opens the «Acerca de guiño» dialog. */
 export const openAbout = (): Promise<void> => invoke<void>("open_about_cmd");
+
+/* --- Updates (GitHub Releases) ------------------------------------------ */
+
+/** Mirrors `updater::UpdateCheck`. A failed check still carries its reason. */
+export type UpdateCheck =
+  | { state: "upToDate"; currentVersion: string }
+  | { state: "available"; currentVersion: string; version: string; notes: string | null }
+  | { state: "failed"; currentVersion: string; message: string };
+
+/** Mirrors `updater::DownloadEvent`. */
+export type DownloadEvent =
+  | { event: "started"; data: { contentLength: number | null } }
+  | { event: "progress"; data: { chunkLength: number } }
+  | { event: "finished"; data: null };
+
+export const checkUpdate = (): Promise<UpdateCheck> => invoke<UpdateCheck>("check_update");
+
+/** Downloads and installs the pending update; on Windows the app exits while installing. */
+export const installUpdate = (onEvent: (event: DownloadEvent) => void): Promise<void> => {
+  const channel = new Channel<DownloadEvent>();
+  channel.onmessage = onEvent;
+  return invoke<void>("install_update", { onEvent: channel });
+};

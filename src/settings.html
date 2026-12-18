@@ -147,6 +147,24 @@
         </div>
       </section>
 
+      <section class="card" aria-labelledby="s-update">
+        <h2 id="s-update">Actualizaciones</h2>
+
+        <div class="row">
+          <span class="row-label">Versión instalada<small>Se comprueba contra GitHub al iniciar</small></span>
+          <span class="field"><strong id="current-version">—</strong></span>
+        </div>
+
+        <div class="row">
+          <span class="row-label">Buscar actualizaciones<small>Descarga e instala la última versión</small></span>
+          <span class="field">
+            <button class="btn btn-small" type="button" id="btn-check-update">Buscar</button>
+            <button class="btn btn-small" type="button" id="btn-install-update" hidden>Instalar</button>
+          </span>
+        </div>
+        <p class="inline-status" id="updateStatus" role="status" hidden></p>
+      </section>
+
       <p class="about-link">
         <button class="btn btn-ghost btn-small" type="button" id="btn-about">Acerca de guiño</button>
       </p>

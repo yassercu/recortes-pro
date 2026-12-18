@@ -1,0 +1,11 @@
+{
+  "version": "0.2.0",
+  "notes": "Actualizaciones automáticas contra GitHub: aviso en la bandeja e instalación desde Ajustes.",
+  "pub_date": "2026-12-18T14:09:12.870Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTOS9Dd3V5eDMvdWMwK0ViQ0xZM0xKNG1tZTJYMTRvTGxDbTdDcEJSR2NRQk9PYzR1WUhQOFdUYk5xZ3BqenNXZzRaVUJ5M1ZHUUpOWDBnNGhyUDlnRTV1YTNUbWFMNEEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NjAyOTM3CWZpbGU6Z3Vpbm9fMC4yLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4wCmhkQldZOW95WmFqRTdXUDF1eUpiZ3BFYnVMRnJ4VGE3UTVyak1qcVJmWDlBVjcwWlhybGVYVHFrQ2ljOGN3TTFqZkQ3Q283RXJWSTl5bEx6aTZ1UkFnPT0K",
+      "url": "https://github.com/yassercu/recortes-pro/releases/download/v0.2.0/guino_0.2.0_x64-setup.exe"
+    }
+  }
+}

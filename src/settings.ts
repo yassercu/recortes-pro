@@ -1,8 +1,11 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  checkUpdate,
   getPrintScreenWarning,
   getSettings,
+  installUpdate,
   openAbout,
   saveSettings,
   type AudioMode,
@@ -39,6 +42,13 @@ function byId<T extends HTMLElement>(id: string): T {
 const input = (id: string): HTMLInputElement => byId<HTMLInputElement>(id);
 const status = byId<HTMLParagraphElement>("status");
 const printScreenWarning = byId<HTMLParagraphElement>("printScreenWarning");
+const currentVersion = byId<HTMLElement>("current-version");
+const btnCheckUpdate = byId<HTMLButtonElement>("btn-check-update");
+const btnInstallUpdate = byId<HTMLButtonElement>("btn-install-update");
+const updateStatus = byId<HTMLParagraphElement>("updateStatus");
+
+/** Version offered by the last successful check, or `null` when there is nothing to install. */
+let pendingVersion: string | null = null;
 
 function setStatus(message: string, tone: "" | "ok" | "error"): void {
   status.textContent = message;
@@ -56,6 +66,92 @@ async function refreshPrintScreenWarning(): Promise<void> {
     renderPrintScreenWarning(await getPrintScreenWarning());
   } catch (error) {
     console.error("[settings] aviso de Impr Pant", error);
+  }
+}
+
+/* --- Updates ------------------------------------------------------------ */
+
+function setUpdateStatus(message: string, tone: "" | "ok" | "error"): void {
+  updateStatus.textContent = message;
+  updateStatus.hidden = false;
+  updateStatus.classList.toggle("is-ok", tone === "ok");
+  updateStatus.classList.toggle("is-error", tone === "error");
+}
+
+function clearPendingUpdate(): void {
+  pendingVersion = null;
+  btnInstallUpdate.hidden = true;
+}
+
+/** Always ends with a message: a check that cannot run must not leave the user waiting. */
+async function runUpdateCheck(): Promise<void> {
+  btnCheckUpdate.disabled = true;
+  setUpdateStatus("Comprobando…", "");
+  try {
+    const result = await checkUpdate();
+    if (result.state === "available") {
+      pendingVersion = result.version;
+      btnInstallUpdate.hidden = false;
+      btnInstallUpdate.textContent = `Instalar ${result.version}`;
+      setUpdateStatus(`Nueva versión ${result.version} disponible.`, "ok");
+      return;
+    }
+    clearPendingUpdate();
+    if (result.state === "upToDate") {
+      setUpdateStatus(`Ya tienes la última versión (${result.currentVersion}).`, "ok");
+      return;
+    }
+    setUpdateStatus(`No se pudo comprobar: ${result.message}`, "error");
+  } catch (error) {
+    clearPendingUpdate();
+    setUpdateStatus(`No se pudo comprobar: ${describe(error)}`, "error");
+    console.error("[settings] comprobar actualizaciones", error);
+  } finally {
+    btnCheckUpdate.disabled = false;
+  }
+}
+
+async function runUpdateInstall(): Promise<void> {
+  if (pendingVersion === null) {
+    return;
+  }
+  btnCheckUpdate.disabled = true;
+  btnInstallUpdate.disabled = true;
+  setUpdateStatus("Descargando…", "");
+  try {
+    await installUpdate((event) => {
+      if (event.event === "started") {
+        const total = event.data.contentLength;
+        setUpdateStatus(
+          total === null ? "Descargando…" : `Descargando ${(total / 1048576).toFixed(1)} MiB…`,
+          "",
+        );
+      } else if (event.event === "finished") {
+        setUpdateStatus("Instalación iniciada. La app se cerrará para instalar.", "ok");
+      }
+    });
+  } catch (error) {
+    setUpdateStatus(`No se pudo instalar: ${describe(error)}`, "error");
+    btnCheckUpdate.disabled = false;
+    btnInstallUpdate.disabled = false;
+  }
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function initUpdates(): Promise<void> {
+  btnCheckUpdate.addEventListener("click", () => {
+    void runUpdateCheck();
+  });
+  btnInstallUpdate.addEventListener("click", () => {
+    void runUpdateInstall();
+  });
+  try {
+    currentVersion.textContent = await getVersion();
+  } catch (error) {
+    console.error("[settings] versión actual", error);
   }
 }
 
@@ -294,6 +390,7 @@ async function init(): Promise<void> {
   byId("brand-mark").innerHTML = LOGO_MARK;
   mountIcons();
   wire();
+  void initUpdates();
 
   try {
     render(await getSettings());

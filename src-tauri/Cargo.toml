@@ -1,6 +1,6 @@
 [package]
 name = "recortes-pro"
-version = "0.1.9"
+version = "0.2.0"
 description = "guiño — capturas y grabación de pantalla"
 authors = ["yacodev"]
 edition = "2021"
@@ -25,7 +25,9 @@ tauri-plugin-notification = "2.8"
 tauri-plugin-opener = "2.7"
 tauri-plugin-single-instance = "2.5"
 tauri-plugin-store = "2.5"
+tauri-plugin-updater = "2"
 thiserror = "2.0"
+url = "2"
 chrono = "0.4"
 image = "0.25"
 xcap = { version = "0.10", features = ["wgc"] }

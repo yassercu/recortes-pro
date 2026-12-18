@@ -16,7 +16,12 @@ struct Items {
     fullscreen: MenuItem<Wry>,
     record: MenuItem<Wry>,
     stop: MenuItem<Wry>,
+    /// «Buscar actualizaciones…» or «Actualizar a X.Y.Z» once an update is pending.
+    update: MenuItem<Wry>,
 }
+
+/// Tray label while no update is pending.
+pub const UPDATE_CHECK_LABEL: &str = "Buscar actualizaciones…";
 
 /// Keeps the hotkey-bearing items plus the recording flag so labels can be rebuilt.
 #[derive(Default)]
@@ -104,6 +109,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         MenuItem::with_id(app, "stop-recording", stop_label(&settings), true, None::<&str>)?;
     let settings_item = MenuItem::with_id(app, "open-settings", "Ajustes…", true, None::<&str>)?;
     let about = MenuItem::with_id(app, "open-about", "Acerca de guiño", true, None::<&str>)?;
+    let update =
+        MenuItem::with_id(app, "check-update", UPDATE_CHECK_LABEL, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
     let separator_top = PredefinedMenuItem::separator(app)?;
     let separator_mid = PredefinedMenuItem::separator(app)?;
@@ -121,6 +128,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &separator_mid,
             &settings_item,
             &about,
+            &update,
             &separator_bottom,
             &quit,
         ],
@@ -139,6 +147,13 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 if let Err(err) = actions::open_about(app) {
                     eprintln!("[tray] {err}");
                 }
+                return;
+            }
+            if event.id().as_ref() == "check-update" {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    crate::updater::tray_update(&app).await;
+                });
                 return;
             }
             if let Some(action) = action_for(event.id().as_ref()) {
@@ -167,7 +182,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     builder.build(app)?;
     // Keep the handles so `refresh`/`set_recording` can retitle the items.
     app.manage(TrayState {
-        items: Mutex::new(Some(Items { region, window, fullscreen, record, stop })),
+        items: Mutex::new(Some(Items { region, window, fullscreen, record, stop, update })),
         recording: Mutex::new(false),
     });
     Ok(())
@@ -215,6 +230,26 @@ pub fn refresh(app: &AppHandle, settings: &Settings) {
     if let Err(err) = tray.set_tooltip(Some(tooltip_for(settings))) {
         eprintln!("[tray] no se pudo actualizar el tooltip: {err}");
     }
+}
+
+/// Relabels the update item: «Actualizar a X.Y.Z» while an update is pending, otherwise
+/// back to «Buscar actualizaciones…».
+pub fn refresh_update(app: &AppHandle, version: Option<&str>) {
+    let Some(state) = app.try_state::<TrayState>() else {
+        return;
+    };
+    let Ok(guard) = state.items.lock() else {
+        eprintln!("[tray] no se pudo bloquear el menú para actualizar la actualización");
+        return;
+    };
+    let Some(items) = guard.as_ref() else {
+        return;
+    };
+    let label = match version {
+        Some(version) => format!("Actualizar a {version}"),
+        None => UPDATE_CHECK_LABEL.to_string(),
+    };
+    set_text(&items.update, &label);
 }
 
 /// Mirrors the recording state on the tray record item label.

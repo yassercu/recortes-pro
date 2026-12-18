@@ -14,6 +14,7 @@ mod settings;
 mod shortcuts;
 mod snipping_key;
 mod tray;
+mod updater;
 mod winutil;
 
 use tauri::{AppHandle, Manager};
@@ -83,7 +84,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(shortcuts::HotkeyState::default())
+        .manage(updater::PendingUpdate::default())
         .manage(snipping_key::SnippingKeyState::default())
         .manage(capture::CaptureState::default())
         .manage(output::OutputState::default())
@@ -131,6 +134,8 @@ pub fn run() {
             annotate::register_edited,
             annotate::save_edited,
             ocr::run_ocr,
+            updater::check_update,
+            updater::install_update,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -146,6 +151,9 @@ pub fn run() {
                 eprintln!("[snipping-key] {err}");
             }
             tray::create(&handle)?;
+            // Never blocks the shell: it checks GitHub at most once a day and only labels
+            // the tray when there is something to install.
+            updater::spawn_startup_check(&handle);
 
             // The app starts in the background: the tray icon is the only UI. The toolbar is
             // shown on demand (main hotkey, tray click or a second launch).

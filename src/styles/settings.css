@@ -358,6 +358,24 @@ select:focus {
   display: none;
 }
 
+.inline-status {
+  margin: 0 0 var(--space-3);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.inline-status.is-ok {
+  color: var(--brand-accent);
+}
+
+.inline-status.is-error {
+  color: #ff8f8f;
+}
+
+.inline-status[hidden] {
+  display: none;
+}
+
 .status {
   flex: 1 1 auto;
   margin: 0;

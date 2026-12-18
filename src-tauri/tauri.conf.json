@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "guiño",
   "mainBinaryName": "guino",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "identifier": "com.isla360.guino",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -42,9 +42,18 @@
       "csp": "default-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src ipc: http://ipc.localhost ws://localhost:1420"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI5RkYxRENCMkUyQ0ZDQkQKUldTOS9Dd3V5eDMvdVphdTFvelpKZ0dOSE1GazlxcjNldmRBaVFiSkErREhPM1lMQUptMnJKQmQK",
+      "endpoints": [
+        "https://github.com/yassercu/recortes-pro/releases/latest/download/latest.json"
+      ]
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "publisher": "yacodev",
     "copyright": "© 2026 yacodev",
     "category": "utility",
