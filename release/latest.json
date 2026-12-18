@@ -1,11 +1,11 @@
 {
-  "version": "0.2.1",
-  "notes": "Corrige el mensaje del botón «Buscar actualizaciones» y muestra siempre el resultado al abrir Ajustes.",
-  "pub_date": "2026-12-18T14:28:34.304Z",
+  "version": "0.2.2",
+  "notes": "Barra flotante plana de cristal translucido y cierre de Ajustes al guardar con animacion.",
+  "pub_date": "2026-12-18T14:56:55.576Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTOS9Dd3V5eDMvdVkrVmprYmR1U2lwK3FSampSN3FXdzU2d1Jscjk2bUY4VzNEWlRFYTFTYndkYlJIVnU4ZTlkUVBTRjdYYUFqZ283MEtzVWJSam9NeDZTY2JhWmNxbGdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NjA0MTEwCWZpbGU6Z3Vpbm9fMC4yLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xCmRGazJ1ZGdIWDlHWmQ5eUJKdTczMnRtdE5LL1JwaG43dVdEYi9jaFVDRkN1dTRDeGNjbFA5bm5nZ3pNYm5jUVBEdy9ldWF3Rm1NSDI2Y0tFRE5td0NnPT0K",
-      "url": "https://github.com/yassercu/recortes-pro/releases/download/v0.2.1/guino_0.2.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTOS9Dd3V5eDMvdVVJMVpyNHJkcVZEUW9MbnNRdGhOeE85TFlkeUIwRlZxOGdiOTZXZHllWEUzbU81b3V4WGQ1WC9LZVRaeFlpenBrREhvdlJaendnVkY2eEROMFgxNlFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NjA1ODEyCWZpbGU6Z3Vpbm9fMC4yLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yCmJ1WFQvTEl2VktaSm4yWXVuS1ZFOHRGazlWOWM1Uzc1Rk00dE9JYXhBbkpTRmpxSzVzU3dGM21DL1k5QW9mU1lsR0ZUSlhWczMrVC9MSEZJczNvVEN3PT0K",
+      "url": "https://github.com/yassercu/recortes-pro/releases/download/v0.2.2/guino_0.2.2_x64-setup.exe"
     }
   }
 }

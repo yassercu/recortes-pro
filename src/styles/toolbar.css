@@ -1,11 +1,10 @@
-/* Floating toolbar (main window). */
+/* Floating toolbar (main window): a flat pane of frosted glass laid on the screen. */
 .toolbar-body {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  /* 4px breathing room for the shadow; the window is exactly bar + 4px tall so it
-     never swallows clicks in transparent areas. Tooltips grow the window on hover. */
-  padding: 4px 0 0;
+  /* No shadow means no breathing room needed; tooltips still grow the window on hover. */
+  padding: 0;
   pointer-events: none;
 }
 
@@ -16,13 +15,14 @@
   align-items: center;
   gap: 2px;
   height: 52px;
-  padding: 0 8px;
-  background: linear-gradient(180deg, rgba(32, 49, 41, 0.92), rgba(20, 32, 27, 0.9));
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-bar);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+  padding: 0 10px;
+  /* Flat surface: one translucent fill, a hairline edge and no elevation. */
+  background: rgba(20, 32, 27, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  box-shadow: none;
+  backdrop-filter: blur(20px) saturate(1.15);
+  -webkit-backdrop-filter: blur(20px) saturate(1.15);
   animation: bar-in var(--motion-base) var(--ease-out) both;
 }
 
@@ -33,7 +33,7 @@
 @keyframes bar-in {
   from {
     opacity: 0;
-    transform: translateY(-10px) scale(0.985);
+    transform: translateY(-8px);
   }
   to {
     opacity: 1;
@@ -51,14 +51,14 @@
 .brand-mark {
   width: 30px;
   height: 30px;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+  filter: none;
 }
 
 .sep {
   width: 1px;
-  height: 22px;
-  margin: 0 6px;
-  background: rgba(255, 255, 255, 0.1);
+  height: 20px;
+  margin: 0 8px;
+  background: rgba(255, 255, 255, 0.12);
   flex: 0 0 auto;
 }
 
@@ -77,12 +77,11 @@
   height: 38px;
   min-width: 38px;
   padding: 0 7px;
-  border-radius: var(--radius-md);
+  border-radius: 8px;
   color: var(--text-secondary);
   transition:
     color var(--motion-fast) var(--ease-out),
-    background var(--motion-fast) var(--ease-out),
-    transform var(--motion-fast) var(--ease-out);
+    background var(--motion-fast) var(--ease-out);
 }
 
 .tool .icon {
@@ -99,12 +98,11 @@
 
 .tool:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.07);
-  transform: scale(1.05);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .tool:active {
-  transform: scale(0.96);
+  background: rgba(255, 255, 255, 0.13);
 }
 
 .tool--accent:hover {
@@ -205,9 +203,9 @@
   z-index: 30;
   padding: 3px 8px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--glass-border-accent);
-  background: rgba(9, 16, 13, 0.96);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(9, 16, 13, 0.95);
+  box-shadow: none;
   color: var(--text-primary);
   font-size: 10.5px;
   font-weight: 500;
@@ -249,10 +247,10 @@
   display: none;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-lg);
-  background: rgba(9, 16, 13, 0.82);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+  border-radius: 10px;
+  background: rgba(9, 16, 13, 0.86);
+  backdrop-filter: blur(20px) saturate(1.15);
+  -webkit-backdrop-filter: blur(20px) saturate(1.15);
   pointer-events: none;
 }
 

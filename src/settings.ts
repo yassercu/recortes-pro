@@ -317,8 +317,40 @@ async function pickFolder(): Promise<void> {
   }
 }
 
+/** Confirmation beat, then the fade that runs before the window closes. */
+const SAVE_FEEDBACK_MS = 460;
+const SAVE_FADE_MS = 160;
+
+let saving = false;
+
+async function closeSettings(): Promise<void> {
+  try {
+    await getCurrentWindow().close();
+  } catch (error) {
+    console.error("[settings] cerrar", error);
+    document.body.classList.remove("is-closing");
+    saving = false;
+    byId<HTMLButtonElement>("btn-save").disabled = false;
+  }
+}
+
+/** Plays the saved pulse and closes the window; reduced motion skips straight to closing. */
+function confirmSavedAndClose(): void {
+  document.body.classList.add("is-saved");
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    void closeSettings();
+    return;
+  }
+  window.setTimeout(() => {
+    document.body.classList.add("is-closing");
+    window.setTimeout(() => {
+      void closeSettings();
+    }, SAVE_FADE_MS);
+  }, SAVE_FEEDBACK_MS);
+}
+
 async function save(): Promise<void> {
-  if (draft === null) {
+  if (draft === null || saving) {
     return;
   }
   const next = readForm(draft);
@@ -328,13 +360,19 @@ async function save(): Promise<void> {
     return;
   }
 
+  saving = true;
+  const saveButton = byId<HTMLButtonElement>("btn-save");
+  saveButton.disabled = true;
   setStatus("Guardando…", "");
   try {
     const saved = await saveSettings(next);
     render(saved);
     await refreshPrintScreenWarning();
     setStatus("Ajustes guardados.", "ok");
+    confirmSavedAndClose();
   } catch (error) {
+    saving = false;
+    saveButton.disabled = false;
     setStatus("Error al guardar los ajustes.", "error");
     console.error("[settings] guardar", error);
   }

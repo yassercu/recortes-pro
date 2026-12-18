@@ -392,6 +392,62 @@ select:focus {
   color: #ff8f8f;
 }
 
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Save confirmation: the primary button pulses, then the content fades before closing. */
+  body.is-saved .btn-primary {
+    animation: saved-pop 260ms var(--ease-out);
+  }
+
+  body.is-saved .status.is-ok {
+    animation: saved-fade 200ms var(--ease-out);
+  }
+
+  .settings-header,
+  .settings-main,
+  .settings-footer {
+    transition:
+      opacity 160ms var(--ease-out),
+      transform 160ms var(--ease-out);
+  }
+
+  body.is-closing .settings-header,
+  body.is-closing .settings-main,
+  body.is-closing .settings-footer {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes saved-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 4px rgba(201, 244, 88, 0.28);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(201, 244, 88, 0);
+  }
+}
+
+@keyframes saved-fade {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hotkey.is-recording {
     animation: none;
